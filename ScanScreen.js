@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Image, ActivityIndicator } from 'react-native';
-import { Camera } from 'expo-camera';
-import * as FileSystem from 'expo-file-system';
+import { CameraView, useCameraPermissions } from 'expo-camera';
 import Fuse from 'fuse.js';
 
 const cardNames = [
@@ -15,18 +14,17 @@ const fuse = new Fuse(cardNames, {
 });
 
 export default function ScanScreen() {
-  const [hasPermission, setHasPermission] = useState(null);
+  const [permission, requestPermission] = useCameraPermissions();
   const [photoUri, setPhotoUri] = useState(null);
   const [cardName, setCardName] = useState('');
   const [loading, setLoading] = useState(false);
   const cameraRef = useRef(null);
 
   useEffect(() => {
-    (async () => {
-      const { status } = await Camera.requestCameraPermissionsAsync();
-      setHasPermission(status === 'granted');
-    })();
-  }, []);
+    if (permission && !permission.granted && permission.canAskAgain) {
+      requestPermission();
+    }
+  }, [permission]);
 
   const runOCR = async (base64Image) => {
     const response = await fetch('https://api.ocr.space/parse/image', {
@@ -38,7 +36,13 @@ export default function ScanScreen() {
       body: `base64Image=data:image/jpg;base64,${encodeURIComponent(base64Image)}&OCREngine=2`,
     });
 
+    if (!response.ok) {
+      throw new Error(`OCR request failed with status ${response.status}`);
+    }
     const result = await response.json();
+    if (result?.IsErroredOnProcessing) {
+      throw new Error(`OCR error: ${result?.ErrorMessage}`);
+    }
     const text = result?.ParsedResults?.[0]?.ParsedText || '';
     return text.trim();
   };
@@ -51,23 +55,33 @@ export default function ScanScreen() {
   const takePhotoAndExtractText = async () => {
     if (cameraRef.current) {
       setLoading(true);
-      const photo = await cameraRef.current.takePictureAsync({ base64: true });
-      setPhotoUri(photo.uri);
-
       try {
+        // Lower quality keeps the upload under OCR.space's free-tier size limit.
+        const photo = await cameraRef.current.takePictureAsync({ base64: true, quality: 0.5 });
+        setPhotoUri(photo.uri);
         const detectedText = await runOCR(photo.base64);
         const matchedCard = matchCardName(detectedText);
         setCardName(matchedCard);
       } catch (error) {
         setCardName('OCR failed');
         console.error(error);
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
     }
   };
 
-  if (hasPermission === null) return <View />;
-  if (hasPermission === false) return <Text>No access to camera</Text>;
+  if (!permission) return <View />;
+  if (!permission.granted) {
+    return (
+      <View style={styles.center}>
+        <Text>No access to camera</Text>
+        <TouchableOpacity onPress={requestPermission} style={styles.button}>
+          <Text style={styles.text}>Grant Permission</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
 
   return (
     <View style={{ flex: 1 }}>
@@ -86,13 +100,14 @@ export default function ScanScreen() {
           </TouchableOpacity>
         </View>
       ) : (
-        <Camera style={{ flex: 1 }} ref={cameraRef}>
+        <View style={{ flex: 1 }}>
+          <CameraView style={{ flex: 1 }} ref={cameraRef} facing="back" />
           <View style={styles.cameraOverlay}>
             <TouchableOpacity onPress={takePhotoAndExtractText} style={styles.button}>
               <Text style={styles.text}>Scan Card</Text>
             </TouchableOpacity>
           </View>
-        </Camera>
+        </View>
       )}
     </View>
   );
@@ -116,7 +131,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center'
   },
   cameraOverlay: {
-    flex: 1,
+    ...StyleSheet.absoluteFillObject,
     justifyContent: 'flex-end',
     alignItems: 'center',
     paddingBottom: 20
