@@ -11,6 +11,12 @@
           "cameraPermission": "CardBase uses the camera to scan your trading cards."
         }
       ]
-    ]
+    ],
+    "ios": {
+      "bundleIdentifier": "com.cardbase.app"
+    },
+    "android": {
+      "package": "com.cardbase.app"
+    }
   }
 }
