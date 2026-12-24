@@ -10,7 +10,8 @@
         {
           "cameraPermission": "CardBase uses the camera to scan your trading cards."
         }
-      ]
+      ],
+      "expo-secure-store"
     ],
     "ios": {
       "bundleIdentifier": "com.cardbase.app"

@@ -41,6 +41,45 @@ After the development build is installed, start the dev server with:
 npx expo start
 ```
 
+### On an iPhone
+
+Apple only lets you install an app outside the App Store with an **Apple
+Developer Program** membership ($99 a year, developer.apple.com/programs).
+With it:
+
+```bash
+npx eas-cli device:create
+```
+
+(open the link it gives on the iPhone to register it), then
+
+```bash
+npx eas-cli build --profile development --platform ios
+```
+
+and open the build's link on the iPhone to install it. For an app that runs
+without the dev server, use `--profile preview` instead.
+
+## Your collection and sync with the PC
+
+Cards you confirm are saved on the phone under **My Cards**. To see them in
+CardBase on your PC (and your PC collection and values on the phone):
+
+1. On the PC, open Settings → **Phone sync**, follow the steps to set up your
+   free Supabase project, and sign in.
+2. Click **Pair phone** on the PC. On the phone tap **Sync** → **Scan Pairing
+   Code** and point it at the code.
+3. Sign in on the phone with the same email and password.
+
+The phone syncs when it opens, every 2 minutes while open, and right after you
+add or remove a card. Scans made offline wait and send later. Values are
+worked out on the PC and show on the phone after its next price update.
+Long-press a card to remove it (on both).
+
+The pairing code holds only the project address and publishable key, which
+are meant to be inside apps; your cards are protected by your sign-in. The
+sign-in is kept in the phone's secure storage.
+
 ## PSA cert lookup (optional)
 
 Copy `.env.example` to `.env` and set `EXPO_PUBLIC_PSA_TOKEN` to a token from
@@ -57,7 +96,8 @@ npm test
 
 ## Layout
 
-- `src/screens/`: Scan and Check Card screens
+- `src/screens/`: My Cards, Scan, Check Card, Sync and pairing screens
+- `src/sync/`: the saved collection, sync rules and the Supabase client
 - `src/recognition/`: label parsing, name matching, and how they combine
 - `src/services/`: on-device text recognition and the PSA API
 - `src/data/cards.js`: placeholder card catalogue

@@ -1,6 +1,10 @@
 import React, { useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { colors, common } from '../theme';
+import { useCollection } from '../sync/CollectionContext';
+import { buildCard } from '../sync/cardModel';
+
+const CATEGORIES = [['sports', 'Sports'], ['pokemon', 'Pokémon'], ['other', 'Other']];
 
 const SOURCE_TEXT = {
   psa: 'Verified with PSA by cert number',
@@ -44,13 +48,13 @@ export default function ConfirmScreen({ route, navigation }) {
     gradeValue: gradeText(card.grade),
     certNumber: card.certNumber || '',
   });
-  const [confirmed, setConfirmed] = useState(false);
+  const { addCard, account } = useCollection();
+  const [category, setCategory] = useState(/pokemon|pok[eé]mon/i.test(lines.join(' ')) ? 'pokemon' : 'sports');
   const [showText, setShowText] = useState(false);
   const badge = confidenceBadge(result);
 
   const update = (key) => (value) => {
     setForm((f) => ({ ...f, [key]: value }));
-    setConfirmed(false);
   };
 
   return (
@@ -77,13 +81,26 @@ export default function ConfirmScreen({ route, navigation }) {
         </View>
       ))}
 
-      {confirmed ? (
-        <Text style={styles.confirmed}>Confirmed. Saving to your collection comes in the next update.</Text>
-      ) : (
-        <TouchableOpacity style={common.button} onPress={() => setConfirmed(true)} disabled={!form.name.trim()}>
-          <Text style={common.buttonText}>Looks Right</Text>
-        </TouchableOpacity>
-      )}
+      <Text style={[styles.label, { marginTop: 12 }]}>Type</Text>
+      <View style={styles.segments}>
+        {CATEGORIES.map(([id, label]) => (
+          <TouchableOpacity key={id} style={[styles.segment, category === id && styles.segmentOn]} onPress={() => setCategory(id)}>
+            <Text style={[styles.segmentText, category === id && styles.segmentTextOn]}>{label}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      <TouchableOpacity
+        style={common.button}
+        disabled={!form.name.trim()}
+        onPress={() => {
+          addCard(buildCard(form, { category, fromPsa: result.source === 'psa' }));
+          navigation.popToTop();
+        }}
+      >
+        <Text style={common.buttonText}>Looks Right: Add to Collection</Text>
+      </TouchableOpacity>
+      <Text style={styles.hint}>{account ? 'It will show up in CardBase on your PC.' : 'Saved on this phone. Pair with your PC under Sync to send it there.'}</Text>
       <TouchableOpacity style={[common.button, styles.secondary]} onPress={() => navigation.goBack()}>
         <Text style={[common.buttonText, { color: colors.primary }]}>Scan Again</Text>
       </TouchableOpacity>
@@ -106,7 +123,12 @@ const styles = StyleSheet.create({
   field: { marginTop: 12 },
   label: { fontSize: 13, color: colors.muted, marginBottom: 4 },
   input: { borderWidth: 1, borderColor: colors.border, borderRadius: 6, padding: 10, fontSize: 16, color: colors.text },
-  confirmed: { marginTop: 16, color: colors.success, textAlign: 'center' },
+  hint: { marginTop: 8, color: colors.muted, textAlign: 'center', fontSize: 13 },
+  segments: { flexDirection: 'row', borderWidth: 1, borderColor: colors.primary, borderRadius: 6, overflow: 'hidden' },
+  segment: { flex: 1, paddingVertical: 8, alignItems: 'center' },
+  segmentOn: { backgroundColor: colors.primary },
+  segmentText: { color: colors.primary },
+  segmentTextOn: { color: '#fff', fontWeight: '600' },
   secondary: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.primary },
   link: { color: colors.primary, textAlign: 'center', marginTop: 20 },
   raw: { fontFamily: 'monospace', fontSize: 12, color: colors.muted, marginTop: 8 },
