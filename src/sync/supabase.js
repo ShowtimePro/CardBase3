@@ -1,24 +1,27 @@
 // Talks to the user's own Supabase project (set up from the desktop app).
 // The project address and publishable key come from the desktop's pairing
 // code; the sign-in session is kept in the phone's secure storage.
+import { fetchText } from '../services/fetchText';
+import { checkConfig } from './syncCore';
+
 const TABLE = 'cardbase_cards';
 const PAGE = 1000;
 
-export function createSupabase({ getConfig, loadSession, saveSession, clearSession, fetchImpl = (...a) => globalThis.fetch(...a), now = () => Date.now() }) {
+export function createSupabase({ getConfig, loadSession, saveSession, clearSession, fetchImpl = (...a) => globalThis.fetch(...a), now = () => Date.now(), timeoutMs }) {
   async function call(path, { method = 'GET', body, token, headers = {} } = {}) {
-    const c = await getConfig();
+    const c = checkConfig(await getConfig());
     if (!c) throw new Error('Pair with the desktop app first.');
     let res;
+    let text;
     try {
-      res = await fetchImpl(`${c.url}${path}`, {
+      ({ res, text } = await fetchText(fetchImpl, `${c.url}${path}`, {
         method,
         headers: { apikey: c.key, 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers },
         body: body === undefined ? undefined : JSON.stringify(body),
-      });
+      }, timeoutMs));
     } catch (e) {
       throw new Error('No connection. Your cards are saved on the phone and will sync later.');
     }
-    const text = await res.text();
     let json = null;
     try { json = text ? JSON.parse(text) : null; } catch { /* not JSON */ }
     if (!res.ok) {
@@ -76,22 +79,29 @@ export function createSupabase({ getConfig, loadSession, saveSession, clearSessi
       await clearSession();
     },
     async pull(since) {
+      // Pages by (updated_at, id) so rows that change while paging can't be skipped.
+      const q = (v) => encodeURIComponent(`"${String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`);
       const rows = [];
-      for (let offset = 0; ; offset += PAGE) {
-        const filter = since ? `&updated_at=gt.${encodeURIComponent(since)}` : '';
-        const page = await authed(`/rest/v1/${TABLE}?select=id,data,deleted,modified_at,updated_at${filter}&order=updated_at.asc,id.asc&limit=${PAGE}&offset=${offset}`);
+      let filter = since ? `&updated_at=gt.${encodeURIComponent(since)}` : '';
+      for (;;) {
+        const page = await authed(`/rest/v1/${TABLE}?select=id,data,deleted,modified_at,updated_at${filter}&order=updated_at.asc,id.asc&limit=${PAGE}`);
         rows.push(...(page || []));
         if (!page || page.length < PAGE) break;
+        const last = page[page.length - 1];
+        filter = `&or=(updated_at.gt.${q(last.updated_at)},and(updated_at.eq.${q(last.updated_at)},id.gt.${q(last.id)}))`;
       }
       return rows;
     },
-    async push(rows) {
-      const userId = (await loadSession())?.user?.id;
-      if (!userId) throw new Error('Sign in to sync.');
+    /** Sends rows for `userId`; stops if a different account signed in meanwhile. */
+    async push(rows, userId = undefined) {
+      const signedIn = async () => (await loadSession())?.user?.id;
+      const owner = userId || (await signedIn());
+      if (!owner) throw new Error('Sign in to sync.');
       for (let i = 0; i < rows.length; i += 200) {
+        if ((await signedIn()) !== owner) throw new Error('The account changed while syncing. Sync again.');
         await authed(`/rest/v1/${TABLE}?on_conflict=user_id,id`, {
           method: 'POST',
-          body: rows.slice(i, i + 200).map((r) => ({ user_id: userId, ...r })),
+          body: rows.slice(i, i + 200).map((r) => ({ user_id: owner, ...r })),
           headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
         });
       }

@@ -32,6 +32,18 @@ desktop app (`ShowtimePro/card-vision-companion-app`).
   expo-secure-store.
 - The phone sends pending changes first, then pulls rows newer than its cursor
   (with a 2-minute overlap). A pending local change wins until it is sent.
+- Each pending change records when it was made; that is sent as `modified_at`.
+- The saved cards carry their owner (project URL + user id). Cards saved
+  before any sign-in go up to the first account. If a different project or
+  account signs in, nothing of the old one is sent: a copy of the old state
+  is kept under `cardbase.collection.previous-owner.v1` and the phone starts
+  again from the new account's cloud copy.
+- If the saved cards can't be read, the raw text is kept under
+  `cardbase.collection.unreadable.v1`, and nothing is saved or synced until
+  the app is reopened.
+- Only an https project address with no path, query or user name, and a
+  publishable key (`sb_publishable_…` or an anon JWT), are accepted.
+- Network requests give up after 20 seconds.
 - Card pictures are never stored or synced.
 
 ## ECC skills that fit this project

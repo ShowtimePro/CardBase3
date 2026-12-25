@@ -25,7 +25,7 @@ export default function SyncScreen({ navigation }) {
           <Text style={common.buttonText}>Scan Pairing Code</Text>
         </TouchableOpacity>
         <Text style={[styles.text, styles.gap]}>Can’t scan? Paste the pairing text instead:</Text>
-        <TextInput style={styles.input} value={manual} onChangeText={setManual} placeholder='{"cardbase":1,…}' autoCapitalize="none" autoCorrect={false} multiline />
+        <TextInput style={styles.input} value={manual} onChangeText={setManual} accessibilityLabel="Pairing text" placeholder='{"cardbase":1,…}' autoCapitalize="none" autoCorrect={false} multiline />
         <TouchableOpacity
           style={[common.button, styles.secondary]}
           disabled={!manual.trim()}
@@ -46,9 +46,9 @@ export default function SyncScreen({ navigation }) {
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <Text style={styles.title}>Sign in</Text>
         <Text style={styles.text}>Use the same email and password as CardBase on your PC.</Text>
-        <TextInput style={styles.input} value={email} onChangeText={setEmail} placeholder="Email" autoCapitalize="none" autoCorrect={false} keyboardType="email-address" textContentType="username" />
-        <TextInput style={styles.input} value={password} onChangeText={setPassword} placeholder="Password" secureTextEntry textContentType="password" />
-        <TouchableOpacity style={common.button} disabled={busy || !email || !password} onPress={() => run(async () => { await c.signIn(email, password); setPassword(''); navigation.goBack(); })}>
+        <TextInput style={styles.input} value={email} onChangeText={setEmail} accessibilityLabel="Email" placeholder="Email" autoCapitalize="none" autoCorrect={false} keyboardType="email-address" textContentType="username" />
+        <TextInput style={styles.input} value={password} onChangeText={setPassword} accessibilityLabel="Password" placeholder="Password" secureTextEntry textContentType="password" />
+        <TouchableOpacity style={common.button} disabled={busy || !email || !password} accessibilityRole="button" accessibilityLabel={busy ? 'Signing in' : 'Sign In'} accessibilityState={{ disabled: busy || !email || !password, busy }} onPress={() => run(async () => { await c.signIn(email, password); setPassword(''); navigation.goBack(); })}>
           {busy ? <ActivityIndicator color="#fff" /> : <Text style={common.buttonText}>Sign In</Text>}
         </TouchableOpacity>
         <TouchableOpacity onPress={() => run(c.unpair)}>
@@ -68,7 +68,7 @@ export default function SyncScreen({ navigation }) {
       </Text>
       {c.error && <Text style={[styles.text, { color: colors.warning }]}>{c.error}</Text>}
       <Text style={[styles.text, styles.gap]}>Cards you scan go to your PC. Values are worked out on the PC and show here after it updates prices.</Text>
-      <TouchableOpacity style={common.button} disabled={c.syncing} onPress={c.sync}>
+      <TouchableOpacity style={common.button} disabled={c.syncing} onPress={c.sync} accessibilityRole="button" accessibilityLabel={c.syncing ? 'Syncing' : 'Sync Now'} accessibilityState={{ disabled: c.syncing, busy: c.syncing }}>
         {c.syncing ? <ActivityIndicator color="#fff" /> : <Text style={common.buttonText}>Sync Now</Text>}
       </TouchableOpacity>
       <View style={styles.gap} />

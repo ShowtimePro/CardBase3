@@ -33,7 +33,8 @@ export default function CollectionScreen({ navigation }) {
   const t = totals(c.cards);
 
   let status;
-  if (!c.config) status = 'Not synced with your PC. Tap Sync to pair.';
+  if (c.storageError) status = c.storageError;
+  else if (!c.config) status = 'Not synced with your PC. Tap Sync to pair.';
   else if (!c.account) status = 'Sign in to sync. Tap Sync.';
   else if (c.syncing) status = 'Syncing…';
   else if (c.error) status = c.error;
@@ -57,7 +58,15 @@ export default function CollectionScreen({ navigation }) {
         refreshControl={<RefreshControl refreshing={c.syncing} onRefresh={c.sync} />}
         ListEmptyComponent={<Text style={[styles.muted, styles.empty]}>No cards yet. Scan one, or sync to see your PC collection.</Text>}
         renderItem={({ item }) => (
-          <TouchableOpacity style={styles.row} onLongPress={() => confirmRemove(item)} delayLongPress={400}>
+          <TouchableOpacity
+            style={styles.row}
+            onLongPress={() => confirmRemove(item)}
+            delayLongPress={400}
+            accessibilityLabel={`${cardTitle(item)}, ${gradeLabel(item)}${typeof item.marketValue === 'number' ? `, ${money(item.marketValue)}` : ''}`}
+            accessibilityHint="Long press to remove this card"
+            accessibilityActions={[{ name: 'remove', label: 'Remove card' }]}
+            onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'remove') confirmRemove(item); }}
+          >
             {item.imageUrl && !item.imageUrl.startsWith('data:') ? (
               <Image source={{ uri: item.imageUrl }} style={styles.thumb} resizeMode="contain" />
             ) : (

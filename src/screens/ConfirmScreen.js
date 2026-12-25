@@ -75,6 +75,7 @@ export default function ConfirmScreen({ route, navigation }) {
             style={styles.input}
             value={form[key]}
             onChangeText={update(key)}
+            accessibilityLabel={label}
             placeholder="Unknown"
             keyboardType={key === 'certNumber' || key === 'year' ? 'number-pad' : 'default'}
           />
@@ -82,9 +83,16 @@ export default function ConfirmScreen({ route, navigation }) {
       ))}
 
       <Text style={[styles.label, { marginTop: 12 }]}>Type</Text>
-      <View style={styles.segments}>
+      <View style={styles.segments} accessibilityRole="radiogroup" accessibilityLabel="Type">
         {CATEGORIES.map(([id, label]) => (
-          <TouchableOpacity key={id} style={[styles.segment, category === id && styles.segmentOn]} onPress={() => setCategory(id)}>
+          <TouchableOpacity
+            key={id}
+            style={[styles.segment, category === id && styles.segmentOn]}
+            onPress={() => setCategory(id)}
+            accessibilityRole="radio"
+            accessibilityLabel={label}
+            accessibilityState={{ selected: category === id, checked: category === id }}
+          >
             <Text style={[styles.segmentText, category === id && styles.segmentTextOn]}>{label}</Text>
           </TouchableOpacity>
         ))}

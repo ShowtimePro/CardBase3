@@ -8,6 +8,12 @@ import * as core from './syncCore';
 const DATA_KEY = 'cardbase.collection.v1';
 const CONFIG_KEY = 'cardbase.cloud.config.v1';
 const SESSION_KEY = 'cardbase.session.v1';
+// Copies kept instead of being written over: saved data that couldn't be
+// read, and the cards of a previous account when a different one signs in.
+const UNREADABLE_KEY = 'cardbase.collection.unreadable.v1';
+const PREVIOUS_OWNER_KEY = 'cardbase.collection.previous-owner.v1';
+
+const UNREADABLE_MESSAGE = 'Couldn’t read the cards saved on this phone, so nothing is being saved or synced right now. Close and reopen the app.';
 
 const readJson = async (key) => {
   try {
@@ -17,6 +23,24 @@ const readJson = async (key) => {
     return null;
   }
 };
+
+const readConfig = async () => core.checkConfig(await readJson(CONFIG_KEY));
+
+/** Loads the saved collection. `ok: false` means it is there but couldn't be read. */
+async function loadCollection() {
+  let raw;
+  try {
+    raw = await AsyncStorage.getItem(DATA_KEY);
+  } catch {
+    return { ok: false };
+  }
+  try {
+    return { ok: true, local: core.parseSaved(raw) };
+  } catch {
+    await AsyncStorage.setItem(UNREADABLE_KEY, raw).catch(() => undefined);
+    return { ok: false };
+  }
+}
 
 const session = {
   load: async () => {
@@ -32,7 +56,7 @@ const session = {
 };
 
 const supabase = createSupabase({
-  getConfig: () => readJson(CONFIG_KEY),
+  getConfig: readConfig,
   loadSession: session.load,
   saveSession: session.save,
   clearSession: session.clear,
@@ -47,48 +71,76 @@ export function CollectionProvider({ children }) {
   const [account, setAccount] = useState(null);
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState(null);
+  const [storageError, setStorageError] = useState(null);
   const localRef = useRef(null);
   const busy = useRef(false);
+  // True when the saved collection couldn't be read: nothing is saved or synced.
+  const unreadable = useRef(false);
+  // Goes up whenever the project or account changes; a sync that started
+  // before that throws its result away.
+  const generation = useRef(0);
+  const syncRef = useRef(null);
 
   const commit = useCallback((next) => {
     localRef.current = next;
     setLocal(next);
-    AsyncStorage.setItem(DATA_KEY, JSON.stringify(next)).catch(() => undefined);
+    if (unreadable.current) return;
+    AsyncStorage.setItem(DATA_KEY, JSON.stringify(next))
+      .catch((e) => setError(`Couldn’t save your cards on this phone: ${e.message}`));
   }, []);
 
   useEffect(() => {
     (async () => {
-      const saved = (await readJson(DATA_KEY)) || core.emptyLocal();
+      const loaded = await loadCollection();
+      if (!loaded.ok) {
+        unreadable.current = true;
+        setStorageError(UNREADABLE_MESSAGE);
+      }
+      const saved = loaded.ok ? loaded.local : core.emptyLocal();
       localRef.current = saved;
       setLocal(saved);
-      setConfig(await readJson(CONFIG_KEY));
+      setConfig(await readConfig());
       const s = await session.load();
       setAccount(s ? s.user : null);
     })();
   }, []);
 
   const sync = useCallback(async () => {
-    if (busy.current || !localRef.current) return;
-    if (!(await readJson(CONFIG_KEY)) || !(await session.load())) return;
+    if (busy.current || !localRef.current || unreadable.current) return;
+    const cfg = await readConfig();
+    const s = await session.load();
+    const owner = core.ownerOf(cfg, s?.user);
+    if (!owner || busy.current) return;
     busy.current = true;
     setSyncing(true);
+    const started = generation.current;
     try {
+      const checked = core.forOwner(localRef.current, owner);
+      if (checked.reset) {
+        // Different project or account: keep a copy of the old cards, send none of them.
+        await AsyncStorage.setItem(PREVIOUS_OWNER_KEY, JSON.stringify(localRef.current));
+      }
+      if (checked.local !== localRef.current) commit(checked.local);
       const snapshot = localRef.current;
       const rows = core.rowsToPush(snapshot);
-      if (rows.length) await supabase.push(rows);
-      let next = core.afterPush(localRef.current, rows, snapshot);
-      const pulled = await supabase.pull(core.pullSince(next));
-      next = core.applyPulled(next, pulled).local;
-      commit(next);
+      if (rows.length) await supabase.push(rows, s.user.id);
+      if (generation.current !== started) return;
+      const pulled = await supabase.pull(core.pullSince(snapshot));
+      if (generation.current !== started || localRef.current.owner !== owner) return;
+      commit(core.finishSync(localRef.current, rows, snapshot, pulled));
       setError(null);
     } catch (e) {
+      if (generation.current !== started) return;
       setError(e.message);
       if (/sign in again/i.test(e.message)) setAccount(null);
     } finally {
       busy.current = false;
       setSyncing(false);
+      // The account changed mid-sync: sync again for the new one.
+      if (generation.current !== started) setTimeout(() => syncRef.current?.(), 0);
     }
   }, [commit]);
+  syncRef.current = sync;
 
   // Sync when the app opens, comes back to the front, and every 2 minutes while open.
   useEffect(() => {
@@ -107,7 +159,8 @@ export function CollectionProvider({ children }) {
     config,
     account,
     syncing,
-    error,
+    error: storageError || error,
+    storageError,
     sync,
     addCard(card) {
       commit(core.addCard(localRef.current, card));
@@ -121,17 +174,20 @@ export function CollectionProvider({ children }) {
       commit(core.removeCard(localRef.current, id));
       setTimeout(sync, 0);
     },
-    async pair(next) {
-      const prev = await readJson(CONFIG_KEY);
+    async pair(raw) {
+      const next = core.checkConfig(raw);
+      if (!next) throw new Error('That isn’t a CardBase pairing code.');
+      const prev = await readConfig();
       if (prev && prev.url !== next.url) {
+        generation.current++;
         await session.clear();
         setAccount(null);
-        commit({ ...localRef.current, cursor: null });
       }
       await AsyncStorage.setItem(CONFIG_KEY, JSON.stringify(next));
       setConfig(next);
     },
     async unpair() {
+      generation.current++;
       await supabase.signOut().catch(() => undefined);
       await AsyncStorage.removeItem(CONFIG_KEY);
       setConfig(null);
@@ -139,15 +195,18 @@ export function CollectionProvider({ children }) {
     },
     async signIn(email, password) {
       const user = await supabase.signIn(email, password);
-      // A new account starts from the whole cloud copy.
+      generation.current++;
+      // Signing in pulls the whole cloud copy again. If it is a different
+      // account, the next sync starts over for it (see forOwner).
       commit({ ...localRef.current, cursor: null });
       setAccount(user);
     },
     async signOut() {
+      generation.current++;
       await supabase.signOut();
       setAccount(null);
     },
-  }), [local, config, account, syncing, error, sync, commit]);
+  }), [local, config, account, syncing, error, storageError, sync, commit]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
