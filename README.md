@@ -14,6 +14,13 @@ Scan a trading card or graded slab with your phone and identify it.
    `src/data/cards.js`, and the grade is read off the label.
 5. You check the result, correct any field, and confirm.
 
+## Slab barcodes
+
+Switch the Scan screen to **Slab barcode** and point it at the slab's barcode
+or QR code. Pick the grader (PSA, BGS, SGC or CGC). PSA certs are looked up as
+above; for the others the grader and cert number are filled in, you type the
+rest, and a button opens the grader's verification page.
+
 ## Running it
 
 On-device text recognition is a native module, so the app needs a

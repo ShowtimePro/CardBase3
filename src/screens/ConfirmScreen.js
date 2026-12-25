@@ -1,19 +1,22 @@
 import React, { useState } from 'react';
-import { Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Image, Linking, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { colors, common } from '../theme';
 import { useCollection } from '../sync/CollectionContext';
 import { buildCard } from '../sync/cardModel';
+import { populationText, verifyUrl } from '../recognition/slabBarcode';
 
 const CATEGORIES = [['sports', 'Sports'], ['pokemon', 'Pokémon'], ['other', 'Other']];
 
 const SOURCE_TEXT = {
   psa: 'Verified with PSA by cert number',
   'text-match': 'Matched from the card text',
+  slab: 'Cert number read from the slab barcode: fill in the rest',
   none: 'Not recognised: please fill in',
 };
 
 function confidenceBadge(result) {
   if (result.source === 'psa') return { text: 'Verified', color: colors.success };
+  if (result.source === 'slab') return { text: 'Fill in details', color: colors.warning };
   if (result.needsReview) return { text: `Check this (${Math.round(result.confidence * 100)}%)`, color: colors.warning };
   return { text: `Likely (${Math.round(result.confidence * 100)}%)`, color: colors.primary };
 }
@@ -34,12 +37,12 @@ const FIELDS = [
   ['year', 'Year'],
   ['cardNumber', 'Card number'],
   ['gradeValue', 'Grade'],
-  ['certNumber', 'PSA cert number'],
+  ['certNumber', 'cert number'],
 ];
 
 export default function ConfirmScreen({ route, navigation }) {
   const { result, photoUri, lines } = route.params;
-  const { card } = result;
+  const { card, grader } = result; // grader is set only for barcode scans
   const [form, setForm] = useState({
     name: [card.name, card.variety].filter(Boolean).join(' ') || '',
     set: card.set || '',
@@ -49,9 +52,12 @@ export default function ConfirmScreen({ route, navigation }) {
     certNumber: card.certNumber || '',
   });
   const { addCard, account } = useCollection();
-  const [category, setCategory] = useState(/pokemon|pok[eé]mon/i.test(lines.join(' ')) ? 'pokemon' : 'sports');
+  const [category, setCategory] = useState(/pokemon|pok[eé]mon/i.test([...lines, card.set, card.category].join(' ')) ? 'pokemon' : 'sports');
   const [showText, setShowText] = useState(false);
   const badge = confidenceBadge(result);
+  const population = populationText(card.population);
+  const verify = grader && form.certNumber ? verifyUrl(grader, form.certNumber.trim()) : null;
+  const [linkError, setLinkError] = useState(null);
 
   const update = (key) => (value) => {
     setForm((f) => ({ ...f, [key]: value }));
@@ -59,16 +65,35 @@ export default function ConfirmScreen({ route, navigation }) {
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
-      <Image source={{ uri: photoUri }} style={styles.photo} resizeMode="contain" />
+      {photoUri && <Image source={{ uri: photoUri }} style={styles.photo} resizeMode="contain" />}
       <View style={[styles.badge, { backgroundColor: badge.color }]}>
         <Text style={styles.badgeText}>{badge.text}</Text>
       </View>
       <Text style={styles.source}>{SOURCE_TEXT[result.source]}</Text>
+      {population && <Text style={styles.source}>{population}</Text>}
       {result.notes.map((n) => (
         <Text key={n} style={styles.note}>{n}</Text>
       ))}
 
-      {FIELDS.map(([key, label]) => (
+      {verify && (
+        <TouchableOpacity
+          style={[common.button, styles.secondary]}
+          onPress={() => {
+            setLinkError(null);
+            Linking.openURL(verify).catch(() => setLinkError(`Couldn’t open ${verify}`));
+          }}
+          accessibilityRole="link"
+          accessibilityLabel={`Open ${grader} verification`}
+          accessibilityHint="Opens the grading company’s website"
+        >
+          <Text style={[common.buttonText, { color: colors.primary }]}>Open {grader} verification</Text>
+        </TouchableOpacity>
+      )}
+      {linkError && <Text style={styles.note}>{linkError}</Text>}
+
+      {FIELDS.map(([key, name]) => {
+        const label = key === 'certNumber' ? `${grader || 'PSA'} ${name}` : name;
+        return (
         <View key={key} style={styles.field}>
           <Text style={styles.label}>{label}</Text>
           <TextInput
@@ -80,7 +105,8 @@ export default function ConfirmScreen({ route, navigation }) {
             keyboardType={key === 'certNumber' || key === 'year' ? 'number-pad' : 'default'}
           />
         </View>
-      ))}
+        );
+      })}
 
       <Text style={[styles.label, { marginTop: 12 }]}>Type</Text>
       <View style={styles.segments} accessibilityRole="radiogroup" accessibilityLabel="Type">
@@ -102,7 +128,7 @@ export default function ConfirmScreen({ route, navigation }) {
         style={common.button}
         disabled={!form.name.trim()}
         onPress={() => {
-          addCard(buildCard(form, { category, fromPsa: result.source === 'psa' }));
+          addCard(buildCard(form, { category, fromPsa: result.source === 'psa', company: grader }));
           navigation.popToTop();
         }}
       >
@@ -113,9 +139,11 @@ export default function ConfirmScreen({ route, navigation }) {
         <Text style={[common.buttonText, { color: colors.primary }]}>Scan Again</Text>
       </TouchableOpacity>
 
-      <TouchableOpacity onPress={() => setShowText((s) => !s)}>
-        <Text style={styles.link}>{showText ? 'Hide' : 'Show'} recognised text</Text>
-      </TouchableOpacity>
+      {!grader && (
+        <TouchableOpacity onPress={() => setShowText((s) => !s)}>
+          <Text style={styles.link}>{showText ? 'Hide' : 'Show'} recognised text</Text>
+        </TouchableOpacity>
+      )}
       {showText && <Text style={styles.raw}>{lines.join('\n') || '(none)'}</Text>}
     </ScrollView>
   );
