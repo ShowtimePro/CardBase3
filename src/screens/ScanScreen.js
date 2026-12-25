@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { CameraView, scanFromURLAsync, useCameraPermissions } from 'expo-camera';
 import { recognizeText } from '../services/textRecognition';
 import { recognizeCard } from '../recognition/recognizeCard';
@@ -62,8 +62,9 @@ export default function ScanScreen({ navigation }) {
     return (
       <View style={common.center}>
         <Text>CardBase needs the camera to scan cards.</Text>
-        <TouchableOpacity onPress={requestPermission} style={common.button}>
-          <Text style={common.buttonText}>Allow Camera</Text>
+        {/* After a permanent "no" the system won't ask again; only Settings can turn it on. */}
+        <TouchableOpacity onPress={permission.canAskAgain ? requestPermission : () => Linking.openSettings()} style={common.button}>
+          <Text style={common.buttonText}>{permission.canAskAgain ? 'Allow Camera' : 'Open Settings'}</Text>
         </TouchableOpacity>
       </View>
     );
@@ -82,7 +83,7 @@ export default function ScanScreen({ navigation }) {
         <View style={styles.frame} pointerEvents="none" />
         <Text style={styles.hint}>Fill the frame with the card or slab label</Text>
         {error && <Text style={styles.error}>{error}</Text>}
-        <TouchableOpacity onPress={scan} style={common.button} disabled={busy}>
+        <TouchableOpacity onPress={scan} style={common.button} disabled={busy} accessibilityRole="button" accessibilityLabel={busy ? 'Scanning card' : 'Scan Card'} accessibilityState={{ disabled: busy, busy }}>
           {busy ? <ActivityIndicator color="#fff" /> : <Text style={common.buttonText}>Scan Card</Text>}
         </TouchableOpacity>
       </View>

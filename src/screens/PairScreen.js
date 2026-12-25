@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useCollection } from '../sync/CollectionContext';
 import { parsePairingCode } from '../sync/syncCore';
@@ -16,8 +16,9 @@ export default function PairScreen({ navigation }) {
     return (
       <View style={common.center}>
         <Text>CardBase needs the camera to read the pairing code.</Text>
-        <TouchableOpacity style={common.button} onPress={requestPermission}>
-          <Text style={common.buttonText}>Allow Camera</Text>
+        {/* After a permanent "no" the system won't ask again; only Settings can turn it on. */}
+        <TouchableOpacity style={common.button} onPress={permission.canAskAgain ? requestPermission : () => Linking.openSettings()}>
+          <Text style={common.buttonText}>{permission.canAskAgain ? 'Allow Camera' : 'Open Settings'}</Text>
         </TouchableOpacity>
       </View>
     );
@@ -28,7 +29,13 @@ export default function PairScreen({ navigation }) {
     const cfg = parsePairingCode(data);
     if (!cfg) { setMessage('That isn’t a CardBase pairing code.'); return; }
     done.current = true;
-    await pair(cfg);
+    try {
+      await pair(cfg);
+    } catch (e) {
+      done.current = false;
+      setMessage(`Couldn’t save the pairing: ${e.message} Try again.`);
+      return;
+    }
     navigation.goBack();
   };
 

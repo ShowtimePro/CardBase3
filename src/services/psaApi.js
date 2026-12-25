@@ -7,6 +7,8 @@
 // PSA's docs do not publish the response schema, so fields are read
 // defensively and every one is optional.
 
+import { fetchText } from './fetchText';
+
 const BASE_URL = 'https://api.psacard.com/publicapi/cert/GetByCertNumber/';
 
 export const isPsaLookupConfigured = () => Boolean(process.env.EXPO_PUBLIC_PSA_TOKEN);
@@ -38,15 +40,23 @@ export function parsePsaResponse(body) {
   };
 }
 
-export async function lookupPsaCert(certNumber) {
+export async function lookupPsaCert(certNumber, { fetchImpl = (...a) => globalThis.fetch(...a), timeoutMs } = {}) {
   const token = process.env.EXPO_PUBLIC_PSA_TOKEN;
   if (!token) throw new PsaLookupError('PSA lookup is not configured');
 
-  const response = await fetch(BASE_URL + encodeURIComponent(certNumber), {
-    headers: { Authorization: `bearer ${token}`, Accept: 'application/json' },
-  });
+  let response;
+  let text;
+  try {
+    ({ res: response, text } = await fetchText(fetchImpl, BASE_URL + encodeURIComponent(certNumber), {
+      headers: { Authorization: `bearer ${token}`, Accept: 'application/json' },
+    }, timeoutMs));
+  } catch {
+    throw new PsaLookupError('Couldn’t reach PSA (no connection or it took too long)');
+  }
   if (response.status === 204) throw new PsaLookupError('Empty cert number');
   if (response.status >= 500) throw new PsaLookupError('PSA rejected the request (check the token)');
   if (!response.ok) throw new PsaLookupError(`PSA request failed (${response.status})`);
-  return parsePsaResponse(await response.json());
+  let body;
+  try { body = JSON.parse(text); } catch { throw new PsaLookupError('PSA sent an unreadable reply'); }
+  return parsePsaResponse(body);
 }
