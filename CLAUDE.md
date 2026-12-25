@@ -36,7 +36,7 @@ desktop app (`ShowtimePro/card-vision-companion-app`).
 
 ## ECC skills that fit this project
 
-The ECC plugin (affaan-m/ECC) is enabled in `.claude/settings.json`. Most useful here:
+The ECC plugin (affaan-m/ECC) is installed by the cloud environment's setup script. Most useful here:
 `react-native-patterns`, `react-testing`, `tdd-workflow`, `security-review`
 (sign-in, secure storage, sync), `frontend-a11y`, `swiftui-patterns` only if
 native iOS code is added.
