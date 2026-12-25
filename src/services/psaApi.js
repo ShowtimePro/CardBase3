@@ -1,0 +1,52 @@
+// PSA Public API cert lookup: https://www.psacard.com/publicapi/documentation
+//
+// The token is read from EXPO_PUBLIC_PSA_TOKEN. Anything EXPO_PUBLIC_ is
+// bundled into the app, so this is only acceptable for a personal build;
+// Phase 4 moves the lookup behind a server that holds the token.
+//
+// PSA's docs do not publish the response schema, so fields are read
+// defensively and every one is optional.
+
+const BASE_URL = 'https://api.psacard.com/publicapi/cert/GetByCertNumber/';
+
+export const isPsaLookupConfigured = () => Boolean(process.env.EXPO_PUBLIC_PSA_TOKEN);
+
+export class PsaLookupError extends Error {}
+
+export function parsePsaResponse(body) {
+  if (!body || body.IsValidRequest === false) {
+    throw new PsaLookupError(body?.ServerMessage || 'Invalid cert number');
+  }
+  const cert = body.PSACert;
+  if (!cert) {
+    throw new PsaLookupError(body.ServerMessage || 'No data found');
+  }
+  const text = (v) => (v === undefined || v === null || v === '' ? null : String(v).trim());
+  return {
+    certNumber: text(cert.CertNumber),
+    name: text(cert.Subject),
+    variety: text(cert.Variety),
+    set: text(cert.Brand),
+    year: text(cert.Year),
+    cardNumber: text(cert.CardNumber),
+    category: text(cert.Category),
+    grade: {
+      company: 'PSA',
+      label: text(cert.GradeDescription),
+      value: text(cert.CardGrade),
+    },
+  };
+}
+
+export async function lookupPsaCert(certNumber) {
+  const token = process.env.EXPO_PUBLIC_PSA_TOKEN;
+  if (!token) throw new PsaLookupError('PSA lookup is not configured');
+
+  const response = await fetch(BASE_URL + encodeURIComponent(certNumber), {
+    headers: { Authorization: `bearer ${token}`, Accept: 'application/json' },
+  });
+  if (response.status === 204) throw new PsaLookupError('Empty cert number');
+  if (response.status >= 500) throw new PsaLookupError('PSA rejected the request (check the token)');
+  if (!response.ok) throw new PsaLookupError(`PSA request failed (${response.status})`);
+  return parsePsaResponse(await response.json());
+}

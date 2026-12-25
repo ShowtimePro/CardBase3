@@ -1,0 +1,43 @@
+// Turns a confirmed scan into a card in the same shape the desktop app uses.
+const COMPANIES = ['PSA', 'BGS', 'SGC', 'CGC'];
+
+export function newId() {
+  return `phone-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/** "GEM MT 10" with a PSA cert → { PSA, 10 }; "BGS 9.5" → { BGS, 9.5 }; "" → Raw. */
+export function parseGrade(text, { certNumber, fromPsa } = {}) {
+  const t = String(text || '').toUpperCase();
+  const company = COMPANIES.find((c) => new RegExp(`\\b${c}\\b`).test(t)) || (fromPsa || certNumber ? 'PSA' : null);
+  const nums = t.match(/\b(?:10|[1-9](?:\.5)?)\b/g);
+  const value = nums ? nums[nums.length - 1] : null;
+  if (!company || !value) return { gradeCompany: 'Raw' };
+  return { gradeCompany: company, gradeValue: value };
+}
+
+const clean = (v) => {
+  const s = String(v ?? '').trim();
+  return s || undefined;
+};
+
+export function buildCard(form, { category = 'sports', fromPsa = false, now = new Date() } = {}) {
+  const certNumber = clean(form.certNumber);
+  const card = {
+    id: newId(),
+    name: clean(form.name) || 'Unnamed card',
+    year: clean(form.year),
+    set: clean(form.set),
+    cardNumber: clean(form.cardNumber),
+    category,
+    ...parseGrade(form.gradeValue, { certNumber, fromPsa }),
+    certNumber,
+    quantity: 1,
+    notes: 'Scanned on phone',
+    addedAt: now.toISOString(),
+  };
+  for (const k of Object.keys(card)) if (card[k] === undefined) delete card[k];
+  return card;
+}
+
+export const gradeLabel = (c) => (c.gradeCompany && c.gradeCompany !== 'Raw' ? `${c.gradeCompany} ${c.gradeValue || ''}`.trim() : 'Raw');
+export const cardTitle = (c) => [c.year, c.set, c.name, c.cardNumber ? `#${c.cardNumber}` : ''].filter(Boolean).join(' ');

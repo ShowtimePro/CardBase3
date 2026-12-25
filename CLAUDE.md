@@ -1,0 +1,42 @@
+# CardBase phone app
+
+Expo (SDK 58, React Native 0.88, plain JavaScript) app that scans a trading card
+or graded slab, identifies it, and keeps a collection synced with the CardBase
+desktop app (`ShowtimePro/card-vision-companion-app`).
+
+**This repo is public.** Never commit keys, tokens or personal data.
+
+## Layout
+
+- `src/screens/`: My Cards, Scan, Check Card, Sync, Pair (QR) screens
+- `src/recognition/`: label parsing, name matching (fuse.js)
+- `src/services/`: on-device text recognition, PSA cert lookup
+- `src/sync/`: saved collection (AsyncStorage), sync rules (`syncCore.js`),
+  Supabase REST client (`supabase.js`), card model shared in shape with the
+  desktop app's `CollectionCard`
+- `__tests__/`: jest tests
+
+## Commands
+
+- `npx jest`: tests
+- `npx expo export --platform ios --output-dir <tmp>`: checks the JS bundle builds
+- Text recognition is a native module, so the app needs a development build
+  (EAS); it won't scan in Expo Go. An iPhone install needs an Apple Developer
+  membership.
+
+## Sync rules
+
+- Sync goes to the user's own Supabase project, set up from the desktop app
+  (Settings → Phone sync) and paired by scanning its QR code (project URL +
+  publishable key, both public by design). The sign-in session is kept in
+  expo-secure-store.
+- The phone sends pending changes first, then pulls rows newer than its cursor
+  (with a 2-minute overlap). A pending local change wins until it is sent.
+- Card pictures are never stored or synced.
+
+## ECC skills that fit this project
+
+The ECC plugin (affaan-m/ECC) is enabled in `.claude/settings.json`. Most useful here:
+`react-native-patterns`, `react-testing`, `tdd-workflow`, `security-review`
+(sign-in, secure storage, sync), `frontend-a11y`, `swiftui-patterns` only if
+native iOS code is added.

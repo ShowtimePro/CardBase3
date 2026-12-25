@@ -1,0 +1,23 @@
+{
+  "expo": {
+    "name": "CardBase",
+    "slug": "cardbase",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "CardBase uses the camera to scan your trading cards."
+        }
+      ],
+      "expo-secure-store"
+    ],
+    "ios": {
+      "bundleIdentifier": "com.cardbase.app"
+    },
+    "android": {
+      "package": "com.cardbase.app"
+    }
+  }
+}
