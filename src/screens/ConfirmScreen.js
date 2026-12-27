@@ -24,11 +24,13 @@ function confidenceBadge(result) {
 // PSA may return the grade wording in either field, or in both.
 function gradeText(grade) {
   if (!grade) return '';
-  const { label, value } = grade;
+  const { company, label, value } = grade;
+  let text = [label, value].filter(Boolean).join(' ');
   if (label && value && (value.includes(label) || label.includes(value))) {
-    return value.length >= label.length ? value : label;
+    text = value.length >= label.length ? value : label;
   }
-  return [label, value].filter(Boolean).join(' ');
+  // Keep the company, so a BGS or SGC slab isn't saved as PSA.
+  return company && !new RegExp(`\\b${company}\\b`, 'i').test(text) ? `${company} ${text}` : text;
 }
 
 const FIELDS = [
@@ -56,7 +58,9 @@ export default function ConfirmScreen({ route, navigation }) {
   const [showText, setShowText] = useState(false);
   const badge = confidenceBadge(result);
   const population = populationText(card.population);
-  const verify = grader && form.certNumber ? verifyUrl(grader, form.certNumber.trim()) : null;
+  // The grader picked for a barcode scan, else the company read off the label.
+  const company = grader || (card.grade && card.grade.company) || null;
+  const verify = company && form.certNumber ? verifyUrl(company, form.certNumber.trim()) : null;
   const [linkError, setLinkError] = useState(null);
 
   const update = (key) => (value) => {
@@ -83,16 +87,16 @@ export default function ConfirmScreen({ route, navigation }) {
             Linking.openURL(verify).catch(() => setLinkError(`Couldn’t open ${verify}`));
           }}
           accessibilityRole="link"
-          accessibilityLabel={`Open ${grader} verification`}
+          accessibilityLabel={`Open ${company} verification`}
           accessibilityHint="Opens the grading company’s website"
         >
-          <Text style={[common.buttonText, { color: colors.primary }]}>Open {grader} verification</Text>
+          <Text style={[common.buttonText, { color: colors.primary }]}>Open {company} verification</Text>
         </TouchableOpacity>
       )}
       {linkError && <Text style={styles.note}>{linkError}</Text>}
 
       {FIELDS.map(([key, name]) => {
-        const label = key === 'certNumber' ? `${grader || 'PSA'} ${name}` : name;
+        const label = key === 'certNumber' ? `${company || 'PSA'} ${name}` : name;
         return (
         <View key={key} style={styles.field}>
           <Text style={styles.label}>{label}</Text>

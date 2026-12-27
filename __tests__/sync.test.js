@@ -223,3 +223,16 @@ describe('Supabase client', () => {
     await expect(sb.signIn('a', 'b')).rejects.toThrow('Wrong email or password.');
   });
 });
+
+describe('saving a scanned slab keeps its grading company', () => {
+  const { buildCard } = require('../src/sync/cardModel');
+  it.each([
+    ['BGS GEM MINT 9.5', 'BGS', '9.5'],
+    ['SGC MINT 9', 'SGC', '9'],
+    ['GEM MT 10', 'PSA', '10'],
+  ])('"%s" with a cert number is saved as %s %s', (gradeValue, company, value) => {
+    const card = buildCard({ name: 'Made-up Rookie', gradeValue, certNumber: '12345678' });
+    expect(card.gradeCompany).toBe(company);
+    expect(card.gradeValue).toBe(value);
+  });
+});

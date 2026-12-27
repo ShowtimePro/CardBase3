@@ -14,6 +14,15 @@ describe('recognizeCard', () => {
     expect(result.needsReview).toBe(false);
   });
 
+  it('does not look up a BGS slab at PSA, and keeps BGS as the grader', async () => {
+    const lookup = jest.fn().mockResolvedValue(psaCard);
+    const lines = ['BECKETT', '2020 PRIZM', 'CHARIZARD V', 'GEM MINT 9.5', '0012345678'];
+    const result = await recognizeCard({ lines, catalogue: CARD_CATALOGUE, lookup, psaConfigured: true });
+    expect(lookup).not.toHaveBeenCalled();
+    expect(result.card.grade).toMatchObject({ company: 'BGS', value: '9.5' });
+    expect(result.notes.join(' ')).toMatch(/BGS slab/);
+  });
+
   it('prefers a barcode cert over the printed number', async () => {
     const lookup = jest.fn().mockResolvedValue(psaCard);
     await recognizeCard({ lines: LINES, barcodes: ['99887766'], catalogue: CARD_CATALOGUE, lookup, psaConfigured: true });
