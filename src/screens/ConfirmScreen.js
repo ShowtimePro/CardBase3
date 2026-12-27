@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { colors, common } from '../theme';
 import { useCollection } from '../sync/CollectionContext';
@@ -51,6 +51,9 @@ export default function ConfirmScreen({ route, navigation }) {
   const { addCard, account } = useCollection();
   const [category, setCategory] = useState(/pokemon|pok[eé]mon/i.test(lines.join(' ')) ? 'pokemon' : 'sports');
   const [showText, setShowText] = useState(false);
+  // A second tap before the screen closes must not add the card again.
+  const added = useRef(false);
+  const [adding, setAdding] = useState(false);
   const badge = confidenceBadge(result);
 
   const update = (key) => (value) => {
@@ -100,8 +103,11 @@ export default function ConfirmScreen({ route, navigation }) {
 
       <TouchableOpacity
         style={common.button}
-        disabled={!form.name.trim()}
+        disabled={adding || !form.name.trim()}
         onPress={() => {
+          if (added.current) return;
+          added.current = true;
+          setAdding(true);
           addCard(buildCard(form, { category, fromPsa: result.source === 'psa' }));
           navigation.popToTop();
         }}
