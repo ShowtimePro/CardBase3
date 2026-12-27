@@ -26,7 +26,7 @@ export async function recognizeCard({ lines, barcodes = [], catalogue, lookup = 
       notes.push(`PSA lookup failed: ${error.message}`);
     }
   } else if (certNumber) {
-    notes.push('Cert number found, but PSA lookup is not configured.');
+    notes.push('Found a PSA cert number, but PSA lookup isn’t set up in this app. Check the details below.');
   }
 
   const match = matchCard(lines, catalogue);

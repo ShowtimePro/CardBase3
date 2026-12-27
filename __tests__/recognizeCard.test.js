@@ -32,7 +32,7 @@ describe('recognizeCard', () => {
     const lookup = jest.fn();
     const result = await recognizeCard({ lines: LINES, catalogue: CARD_CATALOGUE, lookup, psaConfigured: false });
     expect(lookup).not.toHaveBeenCalled();
-    expect(result.notes[0]).toMatch(/not configured/);
+    expect(result.notes[0]).toMatch(/isn’t set up/);
   });
 
   it('flags an unrecognised card for review', async () => {

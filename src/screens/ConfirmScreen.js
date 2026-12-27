@@ -9,7 +9,7 @@ const CATEGORIES = [['sports', 'Sports'], ['pokemon', 'Pokémon'], ['other', 'Ot
 const SOURCE_TEXT = {
   psa: 'Verified with PSA by cert number',
   'text-match': 'Matched from the card text',
-  none: 'Not recognised: please fill in',
+  none: 'Couldn’t recognise this card. Fill in the details.',
 };
 
 function confidenceBadge(result) {
@@ -108,7 +108,7 @@ export default function ConfirmScreen({ route, navigation }) {
       >
         <Text style={common.buttonText}>Looks Right: Add to Collection</Text>
       </TouchableOpacity>
-      <Text style={styles.hint}>{account ? 'It will show up in CardBase on your PC.' : 'Saved on this phone. Pair with your PC under Sync to send it there.'}</Text>
+      <Text style={styles.hint}>{account ? 'It will show up in CardBase on your PC.' : 'Saved on this phone. Go to Sync to send it to your PC.'}</Text>
       <TouchableOpacity style={[common.button, styles.secondary]} onPress={() => navigation.goBack()}>
         <Text style={[common.buttonText, { color: colors.primary }]}>Scan Again</Text>
       </TouchableOpacity>
