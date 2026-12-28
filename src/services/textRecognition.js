@@ -22,7 +22,7 @@ export function isTextRecognitionAvailable() {
 export async function recognizeText(imageUri) {
   const mod = loadExtractor();
   if (!mod || !mod.isSupported) {
-    throw new Error('On-device text recognition needs a development build (it is not in Expo Go).');
+    throw new Error('Scanning doesn’t work in Expo Go. Install the CardBase development build to scan cards.');
   }
   const blocks = await mod.extractTextFromImage(imageUri);
   // Blocks can hold several lines; split so each label line stands alone.
