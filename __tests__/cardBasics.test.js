@@ -101,3 +101,21 @@ describe('fetchText', () => {
     }
   });
 });
+
+describe('Authentic slabs', () => {
+  it('saves an Authentic slab as PSA Authentic, not Raw', () => {
+    expect(parseGrade('AUTHENTIC', { certNumber: '12345678' })).toEqual({ gradeCompany: 'PSA', gradeValue: 'Authentic' });
+    expect(parseGrade('Authentic', { fromPsa: true })).toEqual({ gradeCompany: 'PSA', gradeValue: 'Authentic' });
+    expect(parseGrade('SGC AUTHENTIC')).toEqual({ gradeCompany: 'SGC', gradeValue: 'Authentic' });
+    const c = buildCard({ name: 'Test Player', gradeValue: 'AUTHENTIC', certNumber: '12345678' });
+    expect(c).toMatchObject({ gradeCompany: 'PSA', gradeValue: 'Authentic', certNumber: '12345678' });
+  });
+
+  it('doesn’t take a signature grade for the card’s grade', () => {
+    expect(parseGrade('AUTHENTIC AUTO 10', { certNumber: '12345678' })).toEqual({ gradeCompany: 'PSA', gradeValue: 'Authentic' });
+  });
+
+  it('stays Raw when nothing says who graded it', () => {
+    expect(parseGrade('AUTHENTIC')).toEqual({ gradeCompany: 'Raw' });
+  });
+});
