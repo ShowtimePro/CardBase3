@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Image, Linking, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { colors, common } from '../theme';
 import { useCollection } from '../sync/CollectionContext';
@@ -10,8 +10,8 @@ const CATEGORIES = [['sports', 'Sports'], ['pokemon', 'Pokémon'], ['other', 'Ot
 const SOURCE_TEXT = {
   psa: 'Verified with PSA by cert number',
   'text-match': 'Matched from the card text',
-  slab: 'Cert number read from the slab barcode: fill in the rest',
-  none: 'Not recognised: please fill in',
+  slab: 'Cert number read from the slab barcode. Fill in the rest.',
+  none: 'Couldn’t recognise this card. Fill in the details.',
 };
 
 function confidenceBadge(result) {
@@ -56,6 +56,9 @@ export default function ConfirmScreen({ route, navigation }) {
   const { addCard, account } = useCollection();
   const [category, setCategory] = useState(/pokemon|pok[eé]mon/i.test([...lines, card.set, card.category].join(' ')) ? 'pokemon' : 'sports');
   const [showText, setShowText] = useState(false);
+  // A second tap before the screen closes must not add the card again.
+  const added = useRef(false);
+  const [adding, setAdding] = useState(false);
   const badge = confidenceBadge(result);
   const population = populationText(card.population);
   // The grader picked for a barcode scan, else the company read off the label.
@@ -130,15 +133,18 @@ export default function ConfirmScreen({ route, navigation }) {
 
       <TouchableOpacity
         style={common.button}
-        disabled={!form.name.trim()}
+        disabled={adding || !form.name.trim()}
         onPress={() => {
+          if (added.current) return;
+          added.current = true;
+          setAdding(true);
           addCard(buildCard(form, { category, fromPsa: result.source === 'psa', company: grader }));
           navigation.popToTop();
         }}
       >
         <Text style={common.buttonText}>Looks Right: Add to Collection</Text>
       </TouchableOpacity>
-      <Text style={styles.hint}>{account ? 'It will show up in CardBase on your PC.' : 'Saved on this phone. Pair with your PC under Sync to send it there.'}</Text>
+      <Text style={styles.hint}>{account ? 'It will show up in CardBase on your PC.' : 'Saved on this phone. Go to Sync to send it to your PC.'}</Text>
       <TouchableOpacity style={[common.button, styles.secondary]} onPress={() => navigation.goBack()}>
         <Text style={[common.buttonText, { color: colors.primary }]}>Scan Again</Text>
       </TouchableOpacity>

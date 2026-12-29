@@ -5,10 +5,15 @@ export function newId() {
   return `phone-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-/** "GEM MT 10" with a PSA cert → { PSA, 10 }; "BGS 9.5" → { BGS, 9.5 }; "" → Raw. */
+/**
+ * "GEM MT 10" with a PSA cert → { PSA, 10 }; "BGS 9.5" → { BGS, 9.5 }; "" → Raw.
+ * An Authentic slab (graded as genuine, with no number) → { PSA, Authentic }.
+ */
 export function parseGrade(text, { certNumber, fromPsa, company: chosen } = {}) {
   const t = String(text || '').toUpperCase();
   const company = COMPANIES.find((c) => new RegExp(`\\b${c}\\b`).test(t)) || chosen || (fromPsa || certNumber ? 'PSA' : null);
+  // A number next to AUTHENTIC grades the signature, not the card.
+  if (company && /\bAUTHENTIC\b/.test(t)) return { gradeCompany: company, gradeValue: 'Authentic' };
   const nums = t.match(/\b(?:10|[1-9](?:\.5)?)\b/g);
   const value = nums ? nums[nums.length - 1] : null;
   // A grader picked for a scanned slab is kept even before a grade is typed.
