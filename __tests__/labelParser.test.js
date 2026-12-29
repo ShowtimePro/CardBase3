@@ -1,4 +1,4 @@
-import { findCertNumber, findGrade, findYear, findCardNumber } from '../src/recognition/labelParser';
+import { findCertNumber, findCompany, findGrade, findYear, findCardNumber } from '../src/recognition/labelParser';
 
 // Text as on-device OCR typically returns it from a PSA label.
 const PSA_LABEL = [
@@ -51,5 +51,33 @@ describe('findYear and findCardNumber', () => {
   });
   it('reads the card number after #', () => {
     expect(findCardNumber(PSA_LABEL)).toBe('SWSH050');
+  });
+});
+
+describe('grading company', () => {
+  it.each([
+    [['BECKETT GRADING SERVICES', 'GEM MINT 9.5'], 'BGS', '9.5'],
+    [['BGS', '2020 PRIZM', 'MINT 9'], 'BGS', '9'],
+    [['SGC', 'MINT 9'], 'SGC', '9'],
+    [['CGC', 'GEM MINT 10'], 'CGC', '10'],
+    [['PSA', 'GEM MT 10'], 'PSA', '10'],
+  ])('reads the company on %j', (lines, company, value) => {
+    expect(findGrade(lines)).toMatchObject({ company, value });
+  });
+  it('is PSA when the label names no company', () => {
+    expect(findCompany(['GEM MT 10'])).toBeNull();
+    expect(findGrade(['GEM MT 10']).company).toBe('PSA');
+  });
+});
+
+describe('harder labels', () => {
+  it('reads a grade whose number is on the next line', () => {
+    expect(findGrade(['GEM MT', '10'])).toEqual({ company: 'PSA', label: 'GEM MT', value: '10' });
+  });
+  it('does not take a card number like "EX #10" as the grade', () => {
+    expect(findGrade(['CHARIZARD EX #10'])).toBeNull();
+  });
+  it('does not join a card name to a number on the next line', () => {
+    expect(findGrade(['MEWTWO EX', '10'])).toBeNull();
   });
 });

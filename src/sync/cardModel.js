@@ -9,13 +9,15 @@ export function newId() {
  * "GEM MT 10" with a PSA cert → { PSA, 10 }; "BGS 9.5" → { BGS, 9.5 }; "" → Raw.
  * An Authentic slab (graded as genuine, with no number) → { PSA, Authentic }.
  */
-export function parseGrade(text, { certNumber, fromPsa } = {}) {
+export function parseGrade(text, { certNumber, fromPsa, company: chosen } = {}) {
   const t = String(text || '').toUpperCase();
-  const company = COMPANIES.find((c) => new RegExp(`\\b${c}\\b`).test(t)) || (fromPsa || certNumber ? 'PSA' : null);
+  const company = COMPANIES.find((c) => new RegExp(`\\b${c}\\b`).test(t)) || chosen || (fromPsa || certNumber ? 'PSA' : null);
   // A number next to AUTHENTIC grades the signature, not the card.
   if (company && /\bAUTHENTIC\b/.test(t)) return { gradeCompany: company, gradeValue: 'Authentic' };
   const nums = t.match(/\b(?:10|[1-9](?:\.5)?)\b/g);
   const value = nums ? nums[nums.length - 1] : null;
+  // A grader picked for a scanned slab is kept even before a grade is typed.
+  if (chosen && !value) return { gradeCompany: company };
   if (!company || !value) return { gradeCompany: 'Raw' };
   return { gradeCompany: company, gradeValue: value };
 }
@@ -25,7 +27,7 @@ const clean = (v) => {
   return s || undefined;
 };
 
-export function buildCard(form, { category = 'sports', fromPsa = false, now = new Date() } = {}) {
+export function buildCard(form, { category = 'sports', fromPsa = false, company, now = new Date() } = {}) {
   const certNumber = clean(form.certNumber);
   const card = {
     id: newId(),
@@ -34,7 +36,7 @@ export function buildCard(form, { category = 'sports', fromPsa = false, now = ne
     set: clean(form.set),
     cardNumber: clean(form.cardNumber),
     category,
-    ...parseGrade(form.gradeValue, { certNumber, fromPsa }),
+    ...parseGrade(form.gradeValue, { certNumber, fromPsa, company }),
     certNumber,
     quantity: 1,
     notes: 'Scanned on phone',

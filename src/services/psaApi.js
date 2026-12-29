@@ -24,7 +24,10 @@ export function parsePsaResponse(body) {
     throw new PsaLookupError(body.ServerMessage || 'No data found');
   }
   const text = (v) => (v === undefined || v === null || v === '' ? null : String(v).trim());
+  const count = (v) => (/^\d+$/.test(String(v ?? '').trim()) ? Number(v) : null);
+  const total = count(cert.TotalPopulation);
   return {
+    population: total === null ? null : { total, higher: count(cert.PopulationHigher) },
     certNumber: text(cert.CertNumber),
     name: text(cert.Subject),
     variety: text(cert.Variety),

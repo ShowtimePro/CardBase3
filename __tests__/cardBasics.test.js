@@ -103,6 +103,10 @@ describe('fetchText', () => {
 });
 
 describe('Authentic slabs', () => {
+  it('keeps the grader read from the label for an Authentic slab', () => {
+    expect(parseGrade('AUTHENTIC', { certNumber: '1234567890', company: 'SGC' })).toEqual({ gradeCompany: 'SGC', gradeValue: 'Authentic' });
+    expect(parseGrade('9.5', { company: 'BGS' })).toEqual({ gradeCompany: 'BGS', gradeValue: '9.5' });
+  });
   it('saves an Authentic slab as PSA Authentic, not Raw', () => {
     expect(parseGrade('AUTHENTIC', { certNumber: '12345678' })).toEqual({ gradeCompany: 'PSA', gradeValue: 'Authentic' });
     expect(parseGrade('Authentic', { fromPsa: true })).toEqual({ gradeCompany: 'PSA', gradeValue: 'Authentic' });

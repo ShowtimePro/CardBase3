@@ -32,15 +32,47 @@ export function findCertNumber(lines) {
   return null;
 }
 
-/** Returns { company, label, value } or null, e.g. { 'PSA', 'GEM MT', '10' }. */
-export function findGrade(lines) {
+// Words on a slab label that name its grading company. "BVG" and "BCCG" are Beckett's other labels.
+const COMPANY_WORDS = [
+  { pattern: /\b(BGS|BECKETT|BVG|BCCG)\b/, company: 'BGS' },
+  { pattern: /\bSGC\b/, company: 'SGC' },
+  { pattern: /\bCGC\b/, company: 'CGC' },
+  { pattern: /\bPSA\b/, company: 'PSA' },
+];
+
+/** The grading company named on the label, or null when none is printed (or read). */
+export function findCompany(lines) {
   for (const raw of lines) {
     const line = normalise(raw);
-    if (/\bAUTHENTIC\b/.test(line)) return { company: 'PSA', label: 'AUTHENTIC', value: null };
+    const hit = COMPANY_WORDS.find(({ pattern }) => pattern.test(line));
+    if (hit) return hit.company;
+  }
+  return null;
+}
+
+// A grade number ending a line, not a card number like "#10".
+const GRADE_AT_END = /(?:^|[^#\w.])(10|[1-9](?:\.5)?)\s*$/;
+const GRADE_ALONE = /^(10|[1-9](?:\.5)?)$/;
+
+/**
+ * Returns { company, label, value } or null, e.g. { 'PSA', 'GEM MT', '10' }.
+ * The company is the one printed on the label; PSA when none is (most slabs scanned are PSA).
+ */
+export function findGrade(lines) {
+  const company = findCompany(lines) || 'PSA';
+  const all = lines.map(normalise);
+  for (let i = 0; i < all.length; i += 1) {
+    const line = all[i];
+    if (/\bAUTHENTIC\b/.test(line)) return { company, label: 'AUTHENTIC', value: null };
     for (const { pattern, label } of PSA_GRADES) {
       if (!pattern.test(line)) continue;
-      const number = line.match(/\b(10|[1-9](?:\.5)?)\b\s*$/);
-      if (number) return { company: 'PSA', label, value: number[1] };
+      const number = line.match(GRADE_AT_END);
+      if (number) return { company, label, value: number[1] };
+      // The number is sometimes read as its own line, just below the words ("GEM MT" / "10").
+      const next = all[i + 1];
+      if (next && GRADE_ALONE.test(next) && line.replace(pattern, '').replace(/[\s-]/g, '') === '') {
+        return { company, label, value: next };
+      }
     }
   }
   return null;
@@ -65,6 +97,7 @@ export function findCardNumber(lines) {
 export function parseLabel(lines) {
   return {
     certNumber: findCertNumber(lines),
+    company: findCompany(lines),
     grade: findGrade(lines),
     year: findYear(lines),
     cardNumber: findCardNumber(lines),

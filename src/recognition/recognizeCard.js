@@ -18,7 +18,11 @@ export async function recognizeCard({ lines, barcodes = [], catalogue, lookup = 
   const certNumber = barcodeCert || label.certNumber;
   const notes = [];
 
-  if (certNumber && psaConfigured) {
+  const otherCompany = label.company && label.company !== 'PSA' ? label.company : null;
+  if (certNumber && otherCompany) {
+    // A BGS, SGC or CGC cert number would find the wrong card (or none) at PSA.
+    notes.push(`This looks like a ${otherCompany} slab. Cert lookup only works for PSA, so check the details below.`);
+  } else if (certNumber && psaConfigured) {
     try {
       const card = await lookup(certNumber);
       return { card: { ...card, certNumber }, source: 'psa', confidence: 1, needsReview: false, notes };

@@ -1,14 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Linking, StyleSheet, Text, TouchableOpacity, Vibration, View } from 'react-native';
 import { CameraView, scanFromURLAsync, useCameraPermissions } from 'expo-camera';
 import { recognizeText } from '../services/textRecognition';
 import { recognizeCard } from '../recognition/recognizeCard';
+import { createScanGate, extractCert, guessGrader, slabResult, SLAB_BARCODES } from '../recognition/slabBarcode';
 import { CARD_CATALOGUE } from '../data/cards';
+import SlabSheet from './SlabSheet';
 import { colors, common } from '../theme';
 
 const LABEL_BARCODES = ['code128', 'code39', 'qr', 'datamatrix'];
 // A barcode seen in the live preview counts for the next scan if this recent.
 const LIVE_BARCODE_MAX_AGE_MS = 3000;
+const MODES = [['card', 'Card'], ['slab', 'Slab barcode']];
 
 // Reading barcodes from a still photo only handles QR codes on iOS, so the
 // live preview's reading (all label types, both platforms) is used as well.
@@ -28,9 +31,44 @@ export default function ScanScreen({ navigation }) {
   const cameraRef = useRef(null);
   const liveBarcode = useRef(null);
 
+  const [mode, setMode] = useState('card');
+  const [slab, setSlab] = useState(null); // { cert, grader } while the sheet is open
+  const [looking, setLooking] = useState(false);
+  const gate = useRef(null);
+  if (!gate.current) gate.current = createScanGate();
+  const lookupId = useRef(0); // bumped to drop a lookup that was cancelled
+
   const onBarcodeScanned = ({ data }) => {
-    liveBarcode.current = { data, seenAt: Date.now() };
+    if (mode !== 'slab') {
+      liveBarcode.current = { data, seenAt: Date.now() };
+      return;
+    }
+    const cert = extractCert(data);
+    // The camera stays live under the Check Card screen.
+    if (!cert || !navigation.isFocused() || !gate.current.accept(cert)) return;
+    Vibration.vibrate(80);
+    setSlab({ cert, grader: guessGrader(cert, data) });
   };
+
+  const closeSlab = () => {
+    lookupId.current += 1;
+    gate.current.release();
+    setLooking(false);
+    setSlab(null);
+  };
+
+  const continueSlab = async (grader) => {
+    lookupId.current += 1;
+    const id = lookupId.current;
+    setLooking(true);
+    const result = await slabResult({ grader, cert: slab.cert });
+    if (id !== lookupId.current) return;
+    closeSlab();
+    if (navigation.isFocused()) navigation.navigate('Confirm', { result, photoUri: null, lines: [] });
+  };
+
+  // Coming back to this screen, don't reopen for the slab still in view.
+  useEffect(() => navigation.addListener('focus', () => gate.current.release()), [navigation]);
 
   useEffect(() => {
     if (permission && !permission.granted && permission.canAskAgain) requestPermission();
@@ -76,17 +114,43 @@ export default function ScanScreen({ navigation }) {
         style={{ flex: 1 }}
         ref={cameraRef}
         facing="back"
-        barcodeScannerSettings={{ barcodeTypes: LABEL_BARCODES }}
+        barcodeScannerSettings={{ barcodeTypes: mode === 'slab' ? SLAB_BARCODES : LABEL_BARCODES }}
         onBarcodeScanned={onBarcodeScanned}
       />
       <View style={styles.overlay} pointerEvents="box-none">
-        <View style={styles.frame} pointerEvents="none" />
-        <Text style={styles.hint}>Fill the frame with the card or slab label</Text>
+        <View style={styles.modes} accessibilityRole="radiogroup" accessibilityLabel="Scan mode">
+          {MODES.map(([id, label]) => (
+            <TouchableOpacity
+              key={id}
+              style={[styles.mode, mode === id && styles.modeOn]}
+              onPress={() => {
+                liveBarcode.current = null;
+                setError(null);
+                setMode(id);
+              }}
+              disabled={busy}
+              accessibilityRole="radio"
+              accessibilityLabel={label}
+              accessibilityState={{ selected: mode === id, checked: mode === id, disabled: busy }}
+            >
+              <Text style={[styles.modeText, mode === id && styles.modeTextOn]}>{label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+        <View style={[styles.frame, mode === 'slab' && styles.barcodeFrame, slab && styles.frameFound]} pointerEvents="none" />
+        <Text style={styles.hint} accessibilityLiveRegion="polite">
+          {mode === 'card' ? 'Fill the frame with the card or slab label' : slab ? 'Barcode read' : 'Point at the slab’s barcode or QR code'}
+        </Text>
         {error && <Text style={styles.error}>{error}</Text>}
-        <TouchableOpacity onPress={scan} style={common.button} disabled={busy} accessibilityRole="button" accessibilityLabel={busy ? 'Scanning card' : 'Scan Card'} accessibilityState={{ disabled: busy, busy }}>
-          {busy ? <ActivityIndicator color="#fff" /> : <Text style={common.buttonText}>Scan Card</Text>}
-        </TouchableOpacity>
+        {mode === 'card' && (
+          <TouchableOpacity onPress={scan} style={common.button} disabled={busy} accessibilityRole="button" accessibilityLabel={busy ? 'Scanning card' : 'Scan Card'} accessibilityState={{ disabled: busy, busy }}>
+            {busy ? <ActivityIndicator color="#fff" /> : <Text style={common.buttonText}>Scan Card</Text>}
+          </TouchableOpacity>
+        )}
       </View>
+      {slab && (
+        <SlabSheet cert={slab.cert} initialGrader={slab.grader} busy={looking} onContinue={continueSlab} onCancel={closeSlab} />
+      )}
     </View>
   );
 }
@@ -107,6 +171,20 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.8)',
     borderRadius: 12,
   },
+  modes: {
+    position: 'absolute',
+    top: 12,
+    flexDirection: 'row',
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    borderRadius: 8,
+    padding: 3,
+  },
+  mode: { paddingVertical: 8, paddingHorizontal: 16, borderRadius: 6 },
+  modeOn: { backgroundColor: colors.primary },
+  modeText: { color: '#fff' },
+  modeTextOn: { fontWeight: '600' },
+  barcodeFrame: { top: '30%', aspectRatio: 2.2 },
+  frameFound: { borderColor: colors.success, borderWidth: 4 },
   hint: { color: '#fff', marginBottom: 8, textShadowColor: '#000', textShadowRadius: 4 },
   error: {
     color: '#fff',
