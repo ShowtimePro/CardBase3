@@ -10,7 +10,7 @@ const PAGE = 1000;
 export function createSupabase({ getConfig, loadSession, saveSession, clearSession, fetchImpl = (...a) => globalThis.fetch(...a), now = () => Date.now(), timeoutMs }) {
   async function call(path, { method = 'GET', body, token, headers = {} } = {}) {
     const c = checkConfig(await getConfig());
-    if (!c) throw new Error('Pair with the desktop app first.');
+    if (!c) throw new Error('Pair with CardBase on your PC first.');
     let res;
     let text;
     try {
