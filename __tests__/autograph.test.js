@@ -65,3 +65,11 @@ describe('saving the autograph on a card', () => {
     expect(gradeLabel({ gradeCompany: 'PSA', gradeValue: '9' })).toBe('PSA 9');
   });
 });
+
+import { parseLabel } from '../src/recognition/labelParser';
+describe('reading a dual-graded label line', () => {
+  it('takes the card grade, not the signature grade', () => {
+    expect(parseLabel(['2021 BOWMAN CHROME', 'MADE-UP PROSPECT', 'GEM MT 10 AUTO 9', '12345678']).grade).toMatchObject({ value: '10' });
+    expect(parseLabel(['2021 BOWMAN CHROME', 'MADE-UP PROSPECT', 'MINT 9 AUTO 10']).grade).toMatchObject({ value: '9' });
+  });
+});

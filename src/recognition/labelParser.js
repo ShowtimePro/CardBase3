@@ -1,3 +1,4 @@
+import { withoutAutoGrade } from './autograph';
 // Pulls structured facts out of the text printed on a graded-card label.
 // Works on the lines returned by on-device text recognition.
 
@@ -60,7 +61,8 @@ const GRADE_ALONE = /^(10|[1-9](?:\.5)?)$/;
  */
 export function findGrade(lines) {
   const company = findCompany(lines) || 'PSA';
-  const all = lines.map(normalise);
+  // A signature grade ("AUTO 9") is not the card's grade.
+  const all = lines.map((l) => normalise(withoutAutoGrade(l)));
   for (let i = 0; i < all.length; i += 1) {
     const line = all[i];
     if (/\bAUTHENTIC\b/.test(line)) return { company, label: 'AUTHENTIC', value: null };

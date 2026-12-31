@@ -48,3 +48,21 @@ describe('editing a card on the phone', () => {
     expect(row.modified_at).toBe('2026-12-31T00:00:00.000Z');
   });
 });
+
+describe('review fixes', () => {
+  it('an older card with no autograph saved keeps its value when only notes change', () => {
+    const old = { ...card };
+    delete old.autograph;
+    const form = formOf(old, { autograph: 'none', notes: 'New note' });
+    expect(editPatch(old, form)).toEqual({ notes: 'New note' });
+  });
+  it('an older card whose name says Auto opens as Auto and isn’t changed by saving', () => {
+    const signed = { ...card, name: 'Made-up Rookie Auto' };
+    delete signed.autograph;
+    expect(editPatch(signed, formOf(signed, { autograph: 'auto', quantity: '2' }))).toEqual({ quantity: 2 });
+  });
+  it('a grader with no number yet is kept when the grade isn’t touched', () => {
+    const slab = { ...card, gradeCompany: 'BGS', gradeValue: undefined };
+    expect(editPatch(slab, formOf(slab, { notes: 'x' }))).toEqual({ notes: 'x' });
+  });
+});

@@ -1,5 +1,5 @@
 // Turns a confirmed scan into a card in the same shape the desktop app uses.
-import { AUTO_GRADES, autoLabel, withoutAutoGrade } from '../recognition/autograph';
+import { AUTO_GRADES, autoFromText, autoLabel, withoutAutoGrade } from '../recognition/autograph';
 
 const COMPANIES = ['PSA', 'BGS', 'SGC', 'CGC'];
 
@@ -77,9 +77,12 @@ const VALUE_FIELDS = ['marketValue', 'previousValue', 'marketSource', 'marketCou
  */
 export function editPatch(card, form) {
   const company = card.gradeCompany && card.gradeCompany !== 'Raw' ? card.gradeCompany : undefined;
-  // An emptied grade makes the card raw; a number alone keeps its grader ("9.5" on a BGS card).
+  // An emptied grade makes the card raw; a number alone keeps its grader ("9.5" on a BGS card);
+  // an untouched grade stays as it was (even a grader with no number yet).
   const typed = String(form.gradeValue || '').trim();
-  const grade = !typed ? { gradeCompany: 'Raw' } : parseGrade(typed, { company: /\b(PSA|BGS|SGC|CGC)\b/i.test(typed) ? undefined : company });
+  const grade = typed === gradeText(card) ? { gradeCompany: card.gradeCompany || 'Raw', gradeValue: card.gradeValue }
+    : !typed ? { gradeCompany: 'Raw' }
+      : parseGrade(typed, { company: /\b(PSA|BGS|SGC|CGC)\b/i.test(typed) ? undefined : company });
   const next = {
     name: clean(form.name) || card.name || 'Unnamed card',
     year: clean(form.year),
@@ -93,11 +96,24 @@ export function editPatch(card, form) {
     ...autographOf(form),
   };
   if (next.autograph !== 'graded') next.autoGrade = undefined;
+  // A card saved without an autograph choice (older cards) is read from its words, as the PC does,
+  // and nothing is written unless the choice was changed.
+  const before = cardAutograph(card);
+  if (next.autograph === before.autograph && (next.autoGrade || undefined) === (before.autoGrade || undefined) && !card.autograph) {
+    next.autograph = undefined;
+    next.autoGrade = undefined;
+  }
   const patch = {};
-  for (const [k, v] of Object.entries(next)) if (card[k] !== v) patch[k] = v;
+  for (const [k, v] of Object.entries(next)) if (card[k] !== v && !(v === undefined && !(k in card))) patch[k] = v;
   if (IDENTITY.some((k) => k in patch)) {
     for (const k of VALUE_FIELDS) if (card[k] !== undefined) patch[k] = undefined;
     if (card.history && card.history.length) patch.history = [];
   }
   return patch;
+}
+
+/** The card's autograph: its saved choice, or (for older cards with none) what its words say. */
+export function cardAutograph(card) {
+  if (card.autograph) return { autograph: card.autograph, autoGrade: card.autoGrade };
+  return autoFromText([card.name, card.set].filter(Boolean).join(' '));
 }

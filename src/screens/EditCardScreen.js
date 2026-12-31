@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { colors, common } from '../theme';
 import { useCollection } from '../sync/CollectionContext';
-import { cardTitle, editPatch, gradeText } from '../sync/cardModel';
+import { cardAutograph, cardTitle, editPatch, gradeText } from '../sync/cardModel';
 import { AUTO_GRADES } from '../recognition/autograph';
 
 const FIELDS = [
@@ -21,6 +21,8 @@ export default function EditCardScreen({ route, navigation }) {
   const { cardId } = route.params;
   const { cards, updateCard, removeCard } = useCollection();
   const card = cards.find((c) => c.id === cardId);
+  // The card as it was when opened: only what's changed here is saved, so a sync meanwhile isn't undone.
+  const [opened] = useState(card);
   const [form, setForm] = useState(() => (card ? {
     name: card.name || '',
     set: card.set || '',
@@ -30,8 +32,8 @@ export default function EditCardScreen({ route, navigation }) {
     certNumber: card.certNumber || '',
     notes: card.notes || '',
     quantity: String(card.quantity || 1),
-    autograph: card.autograph || 'none',
-    autoGrade: card.autoGrade || '',
+    autograph: cardAutograph(card).autograph,
+    autoGrade: cardAutograph(card).autoGrade || '',
   } : null));
 
   if (!card || !form) {
@@ -45,7 +47,7 @@ export default function EditCardScreen({ route, navigation }) {
   const set = (key) => (value) => setForm((f) => ({ ...f, [key]: value }));
   const quantity = Math.max(1, Math.round(Number(form.quantity) || 1));
   const save = () => {
-    const patch = editPatch(card, form);
+    const patch = editPatch(opened, form);
     if (Object.keys(patch).length) updateCard(card.id, patch);
     navigation.goBack();
   };
