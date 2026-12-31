@@ -50,6 +50,8 @@ npx expo start
 
 ### On an iPhone
 
+Step-by-step, including updating to a new version: [docs/iphone-update.md](docs/iphone-update.md).
+
 Apple only lets you install an app outside the App Store with an **Apple
 Developer Program** membership ($99 a year, developer.apple.com/programs).
 With it:
