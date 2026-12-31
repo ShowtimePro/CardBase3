@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { colors, common } from '../theme';
 import { useCollection } from '../sync/CollectionContext';
-import { cardAutograph, cardTitle, editPatch, gradeText } from '../sync/cardModel';
+import { cardAutograph, cardSummary, cardTitle, editPatch, gradeText } from '../sync/cardModel';
 import { AUTO_GRADES } from '../recognition/autograph';
 
 const FIELDS = [
@@ -59,6 +59,11 @@ export default function EditCardScreen({ route, navigation }) {
   return (
     <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
       <Text style={styles.title} numberOfLines={2}>{cardTitle(card)}</Text>
+      <View style={styles.summary} accessible accessibilityLabel={cardSummary(card).join('. ')}>
+        {cardSummary(card).map((line, i) => (
+          <Text key={line} style={i === 0 ? styles.worth : styles.muted}>{line}</Text>
+        ))}
+      </View>
       {typeof card.marketValue === 'number' && (
         <Text style={styles.muted}>Changing the card or its grade clears its value until the PC prices it again.</Text>
       )}
@@ -126,6 +131,8 @@ const styles = StyleSheet.create({
   container: { padding: 16, paddingBottom: 40 },
   title: { fontSize: 18, fontWeight: '700', color: colors.text, marginBottom: 4 },
   muted: { color: colors.muted, fontSize: 13 },
+  summary: { marginVertical: 8, padding: 12, borderRadius: 8, backgroundColor: '#f3f6fa', gap: 2 },
+  worth: { fontSize: 17, fontWeight: '700', color: colors.text },
   field: { marginTop: 12 },
   gap: { marginTop: 16 },
   label: { color: colors.muted, marginBottom: 4 },

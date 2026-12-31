@@ -117,3 +117,32 @@ export function cardAutograph(card) {
   if (card.autograph) return { autograph: card.autograph, autoGrade: card.autoGrade };
   return autoFromText([card.name, card.set].filter(Boolean).join(' '));
 }
+
+const usd = (n) => `$${Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const signed = (n) => `${n >= 0 ? '+' : '−'}${usd(Math.abs(n))}`;
+const day = (iso) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+};
+
+/** What the PC knows about a card, as short lines for the phone: value, change, cost and gain, PSA population. */
+export function cardSummary(c) {
+  const lines = [];
+  const q = Number(c.quantity) || 1;
+  if (typeof c.marketValue === 'number') {
+    lines.push(`Worth ${usd(c.marketValue)}${q > 1 ? ` each · ${usd(c.marketValue * q)} for ${q}` : ''}`);
+    if (typeof c.previousValue === 'number' && c.previousValue > 0 && c.previousValue !== c.marketValue) {
+      const diff = c.marketValue - c.previousValue;
+      lines.push(`${signed(diff)} (${diff >= 0 ? '+' : '−'}${Math.abs((diff / c.previousValue) * 100).toFixed(1)}%) since the last price update`);
+    }
+    const when = c.marketUpdatedAt && day(c.marketUpdatedAt);
+    if (when) lines.push(`Priced ${when}${typeof c.marketCount === 'number' && c.marketCount > 0 ? ` from ${c.marketCount} sale${c.marketCount === 1 ? '' : 's'}` : ''}`);
+    if (typeof c.purchasePrice === 'number') lines.push(`Cost ${usd(c.purchasePrice)} each · gain ${signed((c.marketValue - c.purchasePrice) * q)}`);
+  } else {
+    lines.push('Not priced yet: the PC prices it at its next price update.');
+    if (typeof c.purchasePrice === 'number') lines.push(`Cost ${usd(c.purchasePrice)} each`);
+  }
+  const pop = c.psaPop && c.psaPop.cert === c.certNumber && typeof c.psaPop.total === 'number' ? c.psaPop : null;
+  if (pop) lines.push(`PSA pop ${pop.total.toLocaleString('en-US')}${typeof pop.higher === 'number' ? ` · ${pop.higher.toLocaleString('en-US')} higher` : ''}`);
+  return lines;
+}
