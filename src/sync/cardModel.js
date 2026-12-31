@@ -63,3 +63,41 @@ export const gradeLabel = (c) => {
   return auto ? `${grade} · ${auto}` : grade;
 };
 export const cardTitle = (c) => [c.year, c.set, c.name, c.cardNumber ? `#${c.cardNumber}` : ''].filter(Boolean).join(' ');
+
+/** The card's grade as typed text for the edit form ("PSA 10", "" for raw). */
+export const gradeText = (c) => (c.gradeCompany && c.gradeCompany !== 'Raw' ? `${c.gradeCompany} ${c.gradeValue || ''}`.trim() : '');
+
+const IDENTITY = ['name', 'year', 'set', 'cardNumber', 'gradeCompany', 'gradeValue', 'autograph', 'autoGrade'];
+const VALUE_FIELDS = ['marketValue', 'previousValue', 'marketSource', 'marketCount', 'marketUpdatedAt'];
+
+/**
+ * The changes from the Edit form, as a patch for the card. Like the desktop app,
+ * when the edit changes which card or grade it is, its old value and price history
+ * were for the old card, so they're cleared and the PC values it again.
+ */
+export function editPatch(card, form) {
+  const company = card.gradeCompany && card.gradeCompany !== 'Raw' ? card.gradeCompany : undefined;
+  // An emptied grade makes the card raw; a number alone keeps its grader ("9.5" on a BGS card).
+  const typed = String(form.gradeValue || '').trim();
+  const grade = !typed ? { gradeCompany: 'Raw' } : parseGrade(typed, { company: /\b(PSA|BGS|SGC|CGC)\b/i.test(typed) ? undefined : company });
+  const next = {
+    name: clean(form.name) || card.name || 'Unnamed card',
+    year: clean(form.year),
+    set: clean(form.set),
+    cardNumber: clean(form.cardNumber),
+    gradeCompany: grade.gradeCompany,
+    gradeValue: grade.gradeValue,
+    certNumber: clean(form.certNumber),
+    quantity: Math.max(1, Math.min(999, Math.round(Number(form.quantity) || 1))),
+    notes: clean(form.notes),
+    ...autographOf(form),
+  };
+  if (next.autograph !== 'graded') next.autoGrade = undefined;
+  const patch = {};
+  for (const [k, v] of Object.entries(next)) if (card[k] !== v) patch[k] = v;
+  if (IDENTITY.some((k) => k in patch)) {
+    for (const k of VALUE_FIELDS) if (card[k] !== undefined) patch[k] = undefined;
+    if (card.history && card.history.length) patch.history = [];
+  }
+  return patch;
+}

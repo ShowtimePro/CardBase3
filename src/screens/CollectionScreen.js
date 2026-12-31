@@ -60,10 +60,11 @@ export default function CollectionScreen({ navigation }) {
         renderItem={({ item }) => (
           <TouchableOpacity
             style={styles.row}
+            onPress={() => navigation.navigate('EditCard', { cardId: item.id })}
             onLongPress={() => confirmRemove(item)}
             delayLongPress={400}
             accessibilityLabel={`${cardTitle(item)}, ${gradeLabel(item)}${typeof item.marketValue === 'number' ? `, ${money(item.marketValue)}` : ''}`}
-            accessibilityHint="Long press to remove this card"
+            accessibilityHint="Opens the card to edit it. Long press to remove it."
             accessibilityActions={[{ name: 'remove', label: 'Remove card' }]}
             onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'remove') confirmRemove(item); }}
           >
