@@ -125,6 +125,26 @@ const day = (iso) => {
   return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 };
 
+const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+
+/**
+ * Whether a card being added is already in the collection, by the desktop's
+ * duplicate rule: the same cert number (the same slab), or the same name, year,
+ * set, number, grade and autograph (more copies of a card).
+ */
+export function alreadyOwned(cards, form, { fromPsa = false, company } = {}) {
+  const draft = buildCard(form, { fromPsa, company });
+  const cert = draft.certNumber;
+  const slab = cert ? cards.find((c) => c.certNumber && same(c.certNumber, cert)) || null : null;
+  const autoKey = (c) => (c.autograph && c.autograph !== 'none' ? `${c.autograph}${c.autoGrade || ''}` : '');
+  const copies = slab || !clean(form.name) ? 0 : cards
+    .filter((c) => !c.certNumber || !cert)
+    .filter((c) => same(c.name, draft.name) && same(c.year, draft.year) && same(c.set, draft.set) && same(c.cardNumber, draft.cardNumber)
+      && same(c.gradeCompany || 'Raw', draft.gradeCompany) && same(c.gradeValue, draft.gradeValue) && autoKey(c) === autoKey(draft))
+    .reduce((n, c) => n + (Number(c.quantity) || 1), 0);
+  return { slab, copies };
+}
+
 /** What the PC knows about a card, as short lines for the phone: value, change, cost and gain, PSA population. */
 export function cardSummary(c) {
   const lines = [];

@@ -2,7 +2,7 @@ import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Image, Linking, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { colors, common } from '../theme';
 import { useCollection } from '../sync/CollectionContext';
-import { buildCard } from '../sync/cardModel';
+import { alreadyOwned, buildCard } from '../sync/cardModel';
 import { populationText, verifyUrl } from '../recognition/slabBarcode';
 import { AUTO_GRADES, scannedAutograph } from '../recognition/autograph';
 
@@ -62,7 +62,9 @@ export default function ConfirmScreen({ route, navigation }) {
     certNumber: card.certNumber || '',
     ...scannedAutograph(card, lines),
   });
-  const { addCard, account } = useCollection();
+  const { addCard, account, cards } = useCollection();
+  // Already in the collection? Said before adding, so the same slab isn't added twice by mistake.
+  const owned = alreadyOwned(cards || [], form, { fromPsa: result.source === 'psa', company: grader });
   const [category, setCategory] = useState(/pokemon|pok[eé]mon/i.test([...lines, card.set, card.category].join(' ')) ? 'pokemon' : 'sports');
   const [showText, setShowText] = useState(false);
   // A second tap before the screen closes must not add the card again.
@@ -176,6 +178,13 @@ export default function ConfirmScreen({ route, navigation }) {
         ))}
       </View>
 
+      {owned.slab ? (
+        <Text style={styles.owned} accessibilityRole="alert">
+          This slab is already in your collection (cert {owned.slab.certNumber}). Adding it again makes a second entry.
+        </Text>
+      ) : owned.copies > 0 ? (
+        <Text style={styles.owned}>You already have {owned.copies} of these. Adding makes {owned.copies + 1}.</Text>
+      ) : null}
       <TouchableOpacity
         style={common.button}
         disabled={adding || !form.name.trim()}
@@ -211,6 +220,7 @@ const styles = StyleSheet.create({
   badgeText: { color: '#fff', fontWeight: '600' },
   source: { color: colors.muted, marginTop: 6 },
   note: { color: colors.warning, marginTop: 4 },
+  owned: { color: colors.warning, marginTop: 16, fontWeight: '600' },
   field: { marginTop: 12 },
   label: { fontSize: 13, color: colors.muted, marginBottom: 4 },
   input: { borderWidth: 1, borderColor: colors.border, borderRadius: 6, padding: 10, fontSize: 16, color: colors.text },
