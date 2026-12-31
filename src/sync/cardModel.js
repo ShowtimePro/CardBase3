@@ -1,4 +1,6 @@
 // Turns a confirmed scan into a card in the same shape the desktop app uses.
+import { AUTO_GRADES, autoLabel, withoutAutoGrade } from '../recognition/autograph';
+
 const COMPANIES = ['PSA', 'BGS', 'SGC', 'CGC'];
 
 export function newId() {
@@ -10,7 +12,8 @@ export function newId() {
  * An Authentic slab (graded as genuine, with no number) → { PSA, Authentic }.
  */
 export function parseGrade(text, { certNumber, fromPsa, company: chosen } = {}) {
-  const t = String(text || '').toUpperCase();
+  // "GEM MT 10 AUTO 9": the 9 grades the signature, not the card.
+  const t = withoutAutoGrade(String(text || '')).toUpperCase();
   const company = COMPANIES.find((c) => new RegExp(`\\b${c}\\b`).test(t)) || chosen || (fromPsa || certNumber ? 'PSA' : null);
   // A number next to AUTHENTIC grades the signature, not the card.
   if (company && /\bAUTHENTIC\b/.test(t)) return { gradeCompany: company, gradeValue: 'Authentic' };
@@ -27,6 +30,13 @@ const clean = (v) => {
   return s || undefined;
 };
 
+/** The autograph chosen on the confirm screen, in the desktop app's shape. */
+function autographOf(form) {
+  if (form.autograph === 'auto') return { autograph: 'auto' };
+  if (form.autograph === 'graded') return { autograph: 'graded', autoGrade: AUTO_GRADES.includes(form.autoGrade) ? form.autoGrade : undefined };
+  return { autograph: 'none' };
+}
+
 export function buildCard(form, { category = 'sports', fromPsa = false, company, now = new Date() } = {}) {
   const certNumber = clean(form.certNumber);
   const card = {
@@ -37,6 +47,7 @@ export function buildCard(form, { category = 'sports', fromPsa = false, company,
     cardNumber: clean(form.cardNumber),
     category,
     ...parseGrade(form.gradeValue, { certNumber, fromPsa, company }),
+    ...autographOf(form),
     certNumber,
     quantity: 1,
     notes: 'Scanned on phone',
@@ -46,5 +57,9 @@ export function buildCard(form, { category = 'sports', fromPsa = false, company,
   return card;
 }
 
-export const gradeLabel = (c) => (c.gradeCompany && c.gradeCompany !== 'Raw' ? `${c.gradeCompany} ${c.gradeValue || ''}`.trim() : 'Raw');
+export const gradeLabel = (c) => {
+  const grade = c.gradeCompany && c.gradeCompany !== 'Raw' ? `${c.gradeCompany} ${c.gradeValue || ''}`.trim() : 'Raw';
+  const auto = autoLabel(c);
+  return auto ? `${grade} · ${auto}` : grade;
+};
 export const cardTitle = (c) => [c.year, c.set, c.name, c.cardNumber ? `#${c.cardNumber}` : ''].filter(Boolean).join(' ');

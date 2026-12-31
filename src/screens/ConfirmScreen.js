@@ -4,8 +4,11 @@ import { colors, common } from '../theme';
 import { useCollection } from '../sync/CollectionContext';
 import { buildCard } from '../sync/cardModel';
 import { populationText, verifyUrl } from '../recognition/slabBarcode';
+import { AUTO_GRADES, scannedAutograph } from '../recognition/autograph';
 
 const CATEGORIES = [['sports', 'Sports'], ['pokemon', 'Pokémon'], ['other', 'Other']];
+const AUTOGRAPHS = [['none', 'No auto'], ['auto', 'Auto'], ['graded', 'Auto graded']];
+
 
 const SOURCE_TEXT = {
   psa: 'Verified with PSA by cert number',
@@ -52,6 +55,7 @@ export default function ConfirmScreen({ route, navigation }) {
     cardNumber: card.cardNumber || '',
     gradeValue: gradeText(card.grade),
     certNumber: card.certNumber || '',
+    ...scannedAutograph(card, lines),
   });
   const { addCard, account } = useCollection();
   const [category, setCategory] = useState(/pokemon|pok[eé]mon/i.test([...lines, card.set, card.category].join(' ')) ? 'pokemon' : 'sports');
@@ -115,6 +119,42 @@ export default function ConfirmScreen({ route, navigation }) {
         );
       })}
 
+      <Text style={[styles.label, { marginTop: 12 }]}>Autograph</Text>
+      <View style={styles.segments} accessibilityRole="radiogroup" accessibilityLabel="Autograph">
+        {AUTOGRAPHS.map(([id, label]) => (
+          <TouchableOpacity
+            key={id}
+            style={[styles.segment, form.autograph === id && styles.segmentOn]}
+            onPress={() => setForm((f) => ({ ...f, autograph: id }))}
+            accessibilityRole="radio"
+            accessibilityLabel={label}
+            accessibilityState={{ selected: form.autograph === id, checked: form.autograph === id }}
+          >
+            <Text style={[styles.segmentText, form.autograph === id && styles.segmentTextOn]}>{label}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+      {form.autograph === 'graded' && (
+        <>
+          <Text style={styles.autoHint}>Signature grade</Text>
+          <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Signature grade">
+            {AUTO_GRADES.map((g) => (
+              <TouchableOpacity
+                key={g}
+                style={[styles.chip, form.autoGrade === g && styles.segmentOn]}
+                onPress={() => setForm((f) => ({ ...f, autoGrade: g }))}
+                accessibilityRole="radio"
+                accessibilityLabel={`Auto ${g}`}
+                accessibilityState={{ selected: form.autoGrade === g, checked: form.autoGrade === g }}
+              >
+                <Text style={[styles.segmentText, form.autoGrade === g && styles.segmentTextOn]}>{g}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </>
+      )}
+      <Text style={styles.autoHint}>Signed copies sell for very different prices, so CardBase prices them apart.</Text>
+
       <Text style={[styles.label, { marginTop: 12 }]}>Type</Text>
       <View style={styles.segments} accessibilityRole="radiogroup" accessibilityLabel="Type">
         {CATEGORIES.map(([id, label]) => (
@@ -175,6 +215,9 @@ const styles = StyleSheet.create({
   segmentOn: { backgroundColor: colors.primary },
   segmentText: { color: colors.primary },
   segmentTextOn: { color: '#fff', fontWeight: '600' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
+  chip: { minWidth: 44, minHeight: 44, paddingHorizontal: 10, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: colors.primary, borderRadius: 6 },
+  autoHint: { color: colors.muted, fontSize: 13, marginTop: 6 },
   secondary: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.primary },
   link: { color: colors.primary, textAlign: 'center', marginTop: 20 },
   raw: { fontFamily: 'monospace', fontSize: 12, color: colors.muted, marginTop: 8 },
