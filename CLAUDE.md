@@ -44,7 +44,9 @@ desktop app (`ShowtimePro/card-vision-companion-app`).
 - Only an https project address with no path, query or user name, and a
   publishable key (`sb_publishable_…` or an anon JWT), are accepted.
 - Network requests give up after 20 seconds.
-- Card pictures are never stored or synced.
+- Card photos are never stored or synced. A card may carry `imageUrl`, an https
+  link to its picture set by the PC; My Cards shows it. Editing which card it
+  is clears the link, like its value.
 
 ## ECC skills that fit this project
 

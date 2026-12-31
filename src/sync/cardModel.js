@@ -68,7 +68,8 @@ export const cardTitle = (c) => [c.year, c.set, c.name, c.cardNumber ? `#${c.car
 export const gradeText = (c) => (c.gradeCompany && c.gradeCompany !== 'Raw' ? `${c.gradeCompany} ${c.gradeValue || ''}`.trim() : '');
 
 const IDENTITY = ['name', 'year', 'set', 'cardNumber', 'gradeCompany', 'gradeValue', 'autograph', 'autoGrade'];
-const VALUE_FIELDS = ['marketValue', 'previousValue', 'marketSource', 'marketCount', 'marketUpdatedAt'];
+// Its value and its picture's link were for the old card.
+const VALUE_FIELDS = ['marketValue', 'previousValue', 'marketSource', 'marketCount', 'marketUpdatedAt', 'imageUrl'];
 
 /**
  * The changes from the Edit form, as a patch for the card. Like the desktop app,
