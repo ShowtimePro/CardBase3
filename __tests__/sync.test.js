@@ -192,7 +192,7 @@ describe('Supabase client', () => {
       getConfig: async () => ({ url: 'https://a.supabase.co', key: 'sb_secret_x' }),
       loadSession: async () => null, saveSession: async () => {}, clearSession: async () => {}, fetchImpl,
     });
-    await expect(sb.signIn('a', 'b')).rejects.toThrow('Pair with the desktop app first.');
+    await expect(sb.signIn('a', 'b')).rejects.toThrow('Pair with CardBase on your PC first.');
     expect(fetchImpl).not.toHaveBeenCalled();
   });
   it('gives up on a stalled request', async () => {
