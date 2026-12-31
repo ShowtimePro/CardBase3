@@ -90,7 +90,8 @@ worked out on the PC and show on the phone after its next price update.
 Long-press a card to remove it (on both). Tap a card to see what the PC knows
 about it (value, change, cost and gain, PSA population) and to **edit** its
 details, grade, autograph or copies; edits sync too. Search and sort (newest,
-value, name) at the top of My Cards.
+value, name) at the top of My Cards, with All / Graded / Raw / Signed. Check
+Card says when a card is already in your collection.
 
 The pairing code holds only the project address and publishable key, which
 are meant to be inside apps; your cards are protected by your sign-in. The

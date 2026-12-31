@@ -139,6 +139,8 @@ export function alreadyOwned(cards, form, { fromPsa = false, company } = {}) {
   const autoKey = (c) => (c.autograph && c.autograph !== 'none' ? `${c.autograph}${c.autoGrade || ''}` : '');
   const copies = slab || !clean(form.name) ? 0 : cards
     .filter((c) => !c.certNumber || !cert)
+    // A card saved with a printing (holo, reverse holo) may be another printing: the form here has no printing to compare.
+    .filter((c) => !c.pokemonVariant)
     .filter((c) => same(c.name, draft.name) && same(c.year, draft.year) && same(c.set, draft.set) && same(c.cardNumber, draft.cardNumber)
       && same(c.gradeCompany || 'Raw', draft.gradeCompany) && same(c.gradeValue, draft.gradeValue) && autoKey(c) === autoKey(draft))
     .reduce((n, c) => n + (Number(c.quantity) || 1), 0);

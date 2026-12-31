@@ -20,3 +20,10 @@ describe('already in the collection?', () => {
     expect(alreadyOwned(owned, form({}))).toEqual({ slab: null, copies: 0 });
   });
 });
+
+describe('Pokémon printings', () => {
+  it('a card saved with a printing isn’t counted as a copy (the form has no printing to compare)', () => {
+    const cards = [{ id: 'r', name: 'Made-up Mon', set: 'Base', cardNumber: '4', gradeCompany: 'Raw', quantity: 1, pokemonVariant: 'reverseHolofoil' }];
+    expect(alreadyOwned(cards, form({ name: 'Made-up Mon', set: 'Base', cardNumber: '4' }))).toEqual({ slab: null, copies: 0 });
+  });
+});
