@@ -82,3 +82,23 @@ test('the chosen grader is saved with the card, not assumed to be PSA', () => {
   expect(card).toMatchObject({ gradeCompany: 'BGS', gradeValue: '9.5' });
   expect(buildCard({ name: 'x', gradeValue: '', certNumber: '1234567' }, { company: 'SGC' }).gradeCompany).toBe('SGC');
 });
+
+test('picks the grader a Beckett or SGC link names', () => {
+  expect(guessGrader('0012345678', 'https://www.beckett.com/grading/card-lookup?item=0012345678')).toBe('BGS');
+  expect(guessGrader('1234567', 'https://gosgc.com/card-lookup/1234567')).toBe('SGC');
+  expect(guessGrader(null)).toBeNull();
+});
+
+test('a PSA slab without PSA lookup goes to typing it in, with a note', async () => {
+  const lookup = jest.fn();
+  const r = await slabResult({ grader: 'PSA', cert: '12345678', lookup, psaConfigured: false });
+  expect(lookup).not.toHaveBeenCalled();
+  expect(r).toMatchObject({ source: 'slab', grader: 'PSA', needsReview: true, card: { certNumber: '12345678' } });
+  expect(r.notes).toHaveLength(1);
+});
+
+test('a grader picked with no grade typed is still saved, and Authentic keeps it', () => {
+  expect(buildCard({ name: 'x', gradeValue: '', certNumber: '' }, { company: 'CGC' })).toMatchObject({ gradeCompany: 'CGC' });
+  expect(buildCard({ name: 'x', gradeValue: '', certNumber: '' }, { company: 'CGC' })).not.toHaveProperty('gradeValue');
+  expect(buildCard({ name: 'x', gradeValue: 'AUTHENTIC', certNumber: '1234567' }, { company: 'SGC' })).toMatchObject({ gradeCompany: 'SGC', gradeValue: 'Authentic' });
+});

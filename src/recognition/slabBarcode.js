@@ -84,7 +84,7 @@ export async function slabResult({ grader, cert, lookup = lookupPsaCert, psaConf
         notes.push(`PSA lookup failed: ${error.message}`);
       }
     } else {
-      notes.push('PSA lookup is not configured.');
+      notes.push('PSA lookup isn’t set up in this app, so fill in the details below.');
     }
   }
   return { card: { certNumber: cert }, grader, source: 'slab', confidence: 0, needsReview: true, notes };
