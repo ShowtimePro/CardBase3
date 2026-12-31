@@ -33,3 +33,16 @@ describe('sorting My Cards', () => {
     expect(sortCards(cards, 'newest')).toBe(cards);
   });
 });
+
+import { filterKind } from '../src/sync/syncCore';
+describe('showing graded, raw or signed cards', () => {
+  it('splits the cards by kind', () => {
+    expect(filterKind(cards, 'graded').map((c) => c.id)).toEqual(['a', 'c']);
+    expect(filterKind(cards, 'raw').map((c) => c.id)).toEqual(['b']);
+    expect(filterKind(cards, 'signed').map((c) => c.id)).toEqual(['a']);
+    expect(filterKind(cards, 'all')).toBe(cards);
+  });
+  it('a card with no grade saved counts as raw', () => {
+    expect(filterKind([{ id: 'x' }], 'raw')).toHaveLength(1);
+  });
+});

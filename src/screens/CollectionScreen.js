@@ -2,7 +2,7 @@ import React, { useLayoutEffect, useMemo, useState } from 'react';
 import { Alert, FlatList, Image, RefreshControl, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useCollection } from '../sync/CollectionContext';
 import { cardTitle, gradeLabel } from '../sync/cardModel';
-import { filterCards, sortCards, totals } from '../sync/syncCore';
+import { filterCards, filterKind, sortCards, totals } from '../sync/syncCore';
 import { colors, common } from '../theme';
 
 const money = (n) => `$${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -17,12 +17,15 @@ function ago(iso) {
 }
 
 const SORTS = [['newest', 'Newest'], ['value', 'Value'], ['name', 'Name']];
+const KINDS = [['all', 'All'], ['graded', 'Graded'], ['raw', 'Raw'], ['signed', 'Signed']];
 
 export default function CollectionScreen({ navigation }) {
   const c = useCollection();
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState('newest');
-  const shown = useMemo(() => sortCards(filterCards(c.cards || [], query, gradeLabel), sort), [c.cards, query, sort]);
+  const [kind, setKind] = useState('all');
+  const shown = useMemo(() => sortCards(filterKind(filterCards(c.cards || [], query, gradeLabel), kind), sort), [c.cards, query, kind, sort]);
+  const filtered = query || kind !== 'all';
 
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -75,7 +78,15 @@ export default function CollectionScreen({ navigation }) {
                   <Text style={[styles.sortText, sort === id && styles.sortTextOn]}>{label}</Text>
                 </TouchableOpacity>
               ))}
-              {query ? <Text style={[styles.muted, styles.shown]}>{shown.length} of {c.cards.length}</Text> : null}
+              {filtered ? <Text style={[styles.muted, styles.shown]}>{shown.length} of {c.cards.length}</Text> : null}
+            </View>
+            <View style={styles.sorts} accessibilityRole="radiogroup" accessibilityLabel="Show cards">
+              {KINDS.map(([id, label]) => (
+                <TouchableOpacity key={id} style={[styles.sort, kind === id && styles.sortOn]} onPress={() => setKind(id)}
+                  accessibilityRole="radio" accessibilityLabel={`Show ${label}`} accessibilityState={{ selected: kind === id, checked: kind === id }}>
+                  <Text style={[styles.sortText, kind === id && styles.sortTextOn]}>{label}</Text>
+                </TouchableOpacity>
+              ))}
             </View>
           </>
         )}
@@ -84,7 +95,7 @@ export default function CollectionScreen({ navigation }) {
         data={shown}
         keyExtractor={(card) => card.id}
         refreshControl={<RefreshControl refreshing={c.syncing} onRefresh={c.sync} />}
-        ListEmptyComponent={<Text style={[styles.muted, styles.empty]}>{query ? `No cards match “${query}”.` : 'No cards yet. Scan one, or sync to see your PC collection.'}</Text>}
+        ListEmptyComponent={<Text style={[styles.muted, styles.empty]}>{filtered ? 'No cards match.' : 'No cards yet. Scan one, or sync to see your PC collection.'}</Text>}
         renderItem={({ item }) => (
           <TouchableOpacity
             style={styles.row}

@@ -177,6 +177,14 @@ export function filterCards(cards, query, label = (c) => '') {
 }
 
 /** 'newest' (the default order), 'value' (highest first; unpriced last) or 'name' (A to Z). */
+/** 'all', 'graded' (any grader), 'raw', or 'signed' (an autograph, graded or not). */
+export function filterKind(cards, kind) {
+  if (kind === 'graded') return cards.filter((c) => c.gradeCompany && c.gradeCompany !== 'Raw');
+  if (kind === 'raw') return cards.filter((c) => !c.gradeCompany || c.gradeCompany === 'Raw');
+  if (kind === 'signed') return cards.filter((c) => c.autograph === 'auto' || c.autograph === 'graded');
+  return cards;
+}
+
 export function sortCards(cards, by) {
   if (by === 'value') {
     const v = (c) => (typeof c.marketValue === 'number' ? c.marketValue * (Number(c.quantity) || 1) : -1);
