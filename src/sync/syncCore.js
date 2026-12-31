@@ -165,3 +165,23 @@ export function parsePairingCode(text) {
   }
   return null;
 }
+
+/** Cards whose title, grade or notes contain every word typed (any order, any case). */
+export function filterCards(cards, query, label = (c) => '') {
+  const words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return cards;
+  return cards.filter((c) => {
+    const text = [c.year, c.set, c.name, c.cardNumber ? `#${c.cardNumber}` : '', label(c), c.certNumber, c.notes].filter(Boolean).join(' ').toLowerCase();
+    return words.every((w) => text.includes(w));
+  });
+}
+
+/** 'newest' (the default order), 'value' (highest first; unpriced last) or 'name' (A to Z). */
+export function sortCards(cards, by) {
+  if (by === 'value') {
+    const v = (c) => (typeof c.marketValue === 'number' ? c.marketValue * (Number(c.quantity) || 1) : -1);
+    return [...cards].sort((a, b) => v(b) - v(a));
+  }
+  if (by === 'name') return [...cards].sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')) || String(a.year || '').localeCompare(String(b.year || '')));
+  return cards;
+}

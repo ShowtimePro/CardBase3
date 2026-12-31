@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Image, Linking, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { colors, common } from '../theme';
 import { useCollection } from '../sync/CollectionContext';
@@ -14,10 +14,12 @@ const SOURCE_TEXT = {
   psa: 'Verified with PSA by cert number',
   'text-match': 'Matched from the card text',
   slab: 'Cert number read from the slab barcode. Fill in the rest.',
+  manual: 'Type in the card’s details.',
   none: 'Couldn’t recognise this card. Fill in the details.',
 };
 
 function confidenceBadge(result) {
+  if (result.source === 'manual') return { text: 'By hand', color: colors.primary };
   if (result.source === 'psa') return { text: 'Verified', color: colors.success };
   if (result.source === 'slab') return { text: 'Fill in details', color: colors.warning };
   if (result.needsReview) return { text: `Check this (${Math.round(result.confidence * 100)}%)`, color: colors.warning };
@@ -48,6 +50,9 @@ const FIELDS = [
 export default function ConfirmScreen({ route, navigation }) {
   const { result, photoUri, lines } = route.params;
   const { card, grader } = result; // grader is set only for barcode scans
+  useLayoutEffect(() => {
+    if (result.source === 'manual') navigation.setOptions({ title: 'Add Card' });
+  }, [navigation, result.source]);
   const [form, setForm] = useState({
     name: [card.name, card.variety].filter(Boolean).join(' ') || '',
     set: card.set || '',
@@ -189,7 +194,7 @@ export default function ConfirmScreen({ route, navigation }) {
         <Text style={[common.buttonText, { color: colors.primary }]}>Scan Again</Text>
       </TouchableOpacity>
 
-      {!grader && (
+      {!grader && result.source !== 'manual' && (
         <TouchableOpacity onPress={() => setShowText((s) => !s)}>
           <Text style={styles.link}>{showText ? 'Hide' : 'Show'} recognised text</Text>
         </TouchableOpacity>
