@@ -40,6 +40,8 @@ export function parsePsaResponse(body) {
       label: text(cert.GradeDescription),
       value: text(cert.CardGrade),
     },
+    // Dual certs grade the signature too; PSA calls it AutographGrade.
+    autographGrade: text(cert.AutographGrade),
   };
 }
 

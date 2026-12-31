@@ -12,7 +12,11 @@ Scan a trading card or graded slab with your phone and identify it.
    set, year and grade.
 4. Otherwise the card name is matched against the catalogue in
    `src/data/cards.js`, and the grade is read off the label.
-5. You check the result, correct any field, and confirm.
+5. You check the result, correct any field, choose whether it's signed
+   (**No auto**, **Auto**, or **Auto graded** with the signature grade, picked
+   for you when the label or PSA says so), and confirm.
+
+No camera? **Add by Hand** on My Cards opens the same screen with empty fields.
 
 ## Slab barcodes
 
@@ -50,6 +54,8 @@ npx expo start
 
 ### On an iPhone
 
+Step-by-step, including updating to a new version: [docs/iphone-update.md](docs/iphone-update.md).
+
 Apple only lets you install an app outside the App Store with an **Apple
 Developer Program** membership ($99 a year, developer.apple.com/programs).
 With it:
@@ -81,7 +87,11 @@ CardBase on your PC (and your PC collection and values on the phone):
 The phone syncs when it opens, every 2 minutes while open, and right after you
 add or remove a card. Scans made offline wait and send later. Values are
 worked out on the PC and show on the phone after its next price update.
-Long-press a card to remove it (on both).
+Long-press a card to remove it (on both). Tap a card to see what the PC knows
+about it (value, change, cost and gain, PSA population) and to **edit** its
+details, grade, autograph or copies; edits sync too. Search and sort (newest,
+value, name) at the top of My Cards, with All / Graded / Raw / Signed. Check
+Card says when a card is already in your collection.
 
 The pairing code holds only the project address and publishable key, which
 are meant to be inside apps; your cards are protected by your sign-in. The

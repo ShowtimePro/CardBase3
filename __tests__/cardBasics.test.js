@@ -7,7 +7,7 @@ describe('building a card from the Check Card form', () => {
 
   it('fills in a name and the defaults when the form is mostly empty', () => {
     const c = buildCard({ name: '   ', set: ' ', year: '', cardNumber: '', gradeValue: '', certNumber: '' }, { now });
-    expect(c).toEqual({ id: c.id, name: 'Unnamed card', category: 'sports', gradeCompany: 'Raw', quantity: 1, notes: 'Scanned on phone', addedAt: '2026-12-28T10:00:00.000Z' });
+    expect(c).toEqual({ id: c.id, name: 'Unnamed card', category: 'sports', gradeCompany: 'Raw', autograph: 'none', quantity: 1, notes: 'Scanned on phone', addedAt: '2026-12-28T10:00:00.000Z' });
   });
 
   it('gives every card its own id', () => {
