@@ -83,4 +83,8 @@ describe('what the PC knows about a card', () => {
     expect(cardSummary({ ...card, marketValue: undefined, previousValue: undefined, psaPop: { cert: '999', total: 5, higher: 0, at: 'x' } }))
       .toEqual(['Not priced yet: the PC prices it at its next price update.']);
   });
+  it('a slab cracked out to raw no longer shows its PSA population', () => {
+    const lines = cardSummary({ ...card, gradeCompany: 'Raw', gradeValue: undefined, psaPop: { cert: '12345678', total: 1234, higher: 56, at: 'x' } });
+    expect(lines.join(' ')).not.toContain('PSA pop');
+  });
 });

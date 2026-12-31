@@ -142,7 +142,8 @@ export function cardSummary(c) {
     lines.push('Not priced yet: the PC prices it at its next price update.');
     if (typeof c.purchasePrice === 'number') lines.push(`Cost ${usd(c.purchasePrice)} each`);
   }
-  const pop = c.psaPop && c.psaPop.cert === c.certNumber && typeof c.psaPop.total === 'number' ? c.psaPop : null;
+  // Only while it's still a PSA slab (a card cracked out to raw keeps its cert number).
+  const pop = c.gradeCompany === 'PSA' && c.psaPop && c.psaPop.cert === c.certNumber && typeof c.psaPop.total === 'number' ? c.psaPop : null;
   if (pop) lines.push(`PSA pop ${pop.total.toLocaleString('en-US')}${typeof pop.higher === 'number' ? ` · ${pop.higher.toLocaleString('en-US')} higher` : ''}`);
   return lines;
 }
