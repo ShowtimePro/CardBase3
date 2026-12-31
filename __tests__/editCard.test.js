@@ -88,3 +88,11 @@ describe('what the PC knows about a card', () => {
     expect(lines.join(' ')).not.toContain('PSA pop');
   });
 });
+
+describe('picture links', () => {
+  it('changing which card it is clears its picture link; a note doesn’t', () => {
+    const linked = { ...card, imageUrl: 'https://x.example/a.jpg' };
+    expect(editPatch(linked, formOf(linked, { gradeValue: 'PSA 10' }))).toHaveProperty('imageUrl', undefined);
+    expect(editPatch(linked, formOf(linked, { notes: 'x' }))).toEqual({ notes: 'x' });
+  });
+});

@@ -87,7 +87,7 @@ CardBase on your PC (and your PC collection and values on the phone):
 The phone syncs when it opens, every 2 minutes while open, and right after you
 add or remove a card. Scans made offline wait and send later. Values are
 worked out on the PC and show on the phone after its next price update.
-Long-press a card to remove it (on both). Tap a card to see what the PC knows
+Card pictures found on the PC show here too. Long-press a card to remove it (on both). Tap a card to see what the PC knows
 about it (value, change, cost and gain, PSA population) and to **edit** its
 details, grade, autograph or copies; edits sync too. Search and sort (newest,
 value, name) at the top of My Cards, with All / Graded / Raw / Signed. Check
