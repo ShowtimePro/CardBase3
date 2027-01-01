@@ -42,6 +42,10 @@ describe('showing graded, raw or signed cards', () => {
     expect(filterKind(cards, 'signed').map((c) => c.id)).toEqual(['a']);
     expect(filterKind(cards, 'all')).toBe(cards);
   });
+  it('counts older cards signed by their name, but not a card marked unsigned', () => {
+    const older = [{ id: 'o1', name: 'Made-up Rookie Auto' }, { id: 'o2', name: 'Made-up Rookie' }, { id: 'o3', name: 'Made-up Rookie Auto', autograph: 'none' }];
+    expect(filterKind(older, 'signed').map((c) => c.id)).toEqual(['o1']);
+  });
   it('a card with no grade saved counts as raw', () => {
     expect(filterKind([{ id: 'x' }], 'raw')).toHaveLength(1);
   });
