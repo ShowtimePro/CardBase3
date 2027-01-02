@@ -1,3 +1,5 @@
+import { Linking } from 'react-native';
+import { showMessage } from '../dialogs';
 import { autoLabel } from '../recognition/autograph';
 
 const EBAY_CATEGORY = { sports: '261328', pokemon: '183454' };
@@ -10,3 +12,5 @@ export function soldUrl(card) {
   if (EBAY_CATEGORY[card.category]) q.push(['_sacat', EBAY_CATEGORY[card.category]]);
   return `https://www.ebay.com/sch/i.html?${q.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`;
 }
+
+export const openLink = (url) => Linking.openURL(url).catch(() => showMessage('CardBase', 'Couldn’t open that page.'));

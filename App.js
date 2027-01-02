@@ -21,6 +21,10 @@ import TradeScreen from './src/screens/TradeScreen';
 import WorthScreen from './src/screens/WorthScreen';
 import { PlayersScreen, PlayerScreen } from './src/screens/PlayersScreen';
 import InsightsScreen from './src/screens/InsightsScreen';
+import WatchlistScreen from './src/screens/WatchlistScreen';
+import AlertsScreen from './src/screens/AlertsScreen';
+import SalesScreen from './src/screens/SalesScreen';
+import GradingScreen from './src/screens/GradingScreen';
 import SyncScreen from './src/screens/SyncScreen';
 import PairScreen from './src/screens/PairScreen';
 import { CollectionProvider } from './src/sync/CollectionContext';
@@ -80,6 +84,10 @@ export default function App() {
             <Stack.Screen name="Players" component={PlayersScreen} />
             <Stack.Screen name="Player" component={PlayerScreen} options={({ route }) => ({ title: route.params.name })} />
             <Stack.Screen name="Insights" component={InsightsScreen} />
+            <Stack.Screen name="Watchlist" component={WatchlistScreen} />
+            <Stack.Screen name="Alerts" component={AlertsScreen} options={{ title: 'Price Alerts' }} />
+            <Stack.Screen name="Sales" component={SalesScreen} />
+            <Stack.Screen name="Grading" component={GradingScreen} options={{ title: 'Grading Batches' }} />
             <Stack.Screen name="Sync" component={SyncScreen} options={{ title: 'Sync' }} />
             <Stack.Screen name="Pair" component={PairScreen} options={{ title: 'Scan Pairing Code' }} />
           </Stack.Navigator>
