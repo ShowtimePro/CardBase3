@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { colors, common } from '../theme';
+import { confirmRemove } from '../dialogs';
 import { useCollection } from '../sync/CollectionContext';
 import { cardAutograph, cardSummary, cardTitle, editPatch, gradeText } from '../sync/cardModel';
 import { AUTO_GRADES } from '../recognition/autograph';
@@ -51,10 +52,7 @@ export default function EditCardScreen({ route, navigation }) {
     if (Object.keys(patch).length) updateCard(card.id, patch);
     navigation.goBack();
   };
-  const remove = () => Alert.alert('Remove card?', `${card.name} will be removed here and on your PC.`, [
-    { text: 'Cancel', style: 'cancel' },
-    { text: 'Remove', style: 'destructive', onPress: () => { removeCard(card.id); navigation.goBack(); } },
-  ]);
+  const remove = () => confirmRemove(card, () => { removeCard(card.id); navigation.goBack(); });
 
   return (
     <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">

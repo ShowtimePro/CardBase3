@@ -1,9 +1,10 @@
 import React, { useLayoutEffect, useMemo, useState } from 'react';
-import { Alert, FlatList, Image, RefreshControl, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { FlatList, Image, RefreshControl, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useCollection } from '../sync/CollectionContext';
 import { cardTitle, gradeLabel } from '../sync/cardModel';
 import { filterCards, filterKind, sortCards, totals } from '../sync/syncCore';
 import { colors, common } from '../theme';
+import { confirmRemove } from '../dialogs';
 
 const money = (n) => `$${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -48,10 +49,7 @@ export default function CollectionScreen({ navigation }) {
   else if (c.error) status = c.error;
   else status = `Synced ${ago(c.lastSyncAt)}${c.pendingCount ? ` · ${c.pendingCount} waiting to send` : ''}`;
 
-  const confirmRemove = (card) => Alert.alert('Remove card?', `${card.name} will be removed here and on your PC.`, [
-    { text: 'Cancel', style: 'cancel' },
-    { text: 'Remove', style: 'destructive', onPress: () => c.removeCard(card.id) },
-  ]);
+  const askRemove = (card) => confirmRemove(card, () => c.removeCard(card.id));
 
   return (
     <View style={styles.flex}>
@@ -100,12 +98,12 @@ export default function CollectionScreen({ navigation }) {
           <TouchableOpacity
             style={styles.row}
             onPress={() => navigation.navigate('EditCard', { cardId: item.id })}
-            onLongPress={() => confirmRemove(item)}
+            onLongPress={() => askRemove(item)}
             delayLongPress={400}
             accessibilityLabel={`${cardTitle(item)}, ${gradeLabel(item)}${typeof item.marketValue === 'number' ? `, ${money(item.marketValue)}` : ''}`}
             accessibilityHint="Opens the card to edit it. Long press to remove it."
             accessibilityActions={[{ name: 'remove', label: 'Remove card' }]}
-            onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'remove') confirmRemove(item); }}
+            onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'remove') askRemove(item); }}
           >
             {item.imageUrl && !item.imageUrl.startsWith('data:') ? (
               <Image source={{ uri: item.imageUrl }} style={styles.thumb} resizeMode="contain" />

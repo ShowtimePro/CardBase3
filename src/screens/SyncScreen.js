@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useCollection } from '../sync/CollectionContext';
 import { parsePairingCode } from '../sync/syncCore';
 import { colors, common } from '../theme';
+import { showMessage } from '../dialogs';
 
 export default function SyncScreen({ navigation }) {
   const c = useCollection();
@@ -13,7 +14,7 @@ export default function SyncScreen({ navigation }) {
 
   const run = async (fn) => {
     setBusy(true);
-    try { await fn(); } catch (e) { Alert.alert('Sync', e.message); } finally { setBusy(false); }
+    try { await fn(); } catch (e) { showMessage('Sync', e.message); } finally { setBusy(false); }
   };
 
   if (!c.config) {
