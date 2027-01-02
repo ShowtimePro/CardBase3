@@ -120,6 +120,7 @@ export default function ConfirmScreen({ route, navigation }) {
             onChangeText={update(key)}
             accessibilityLabel={label}
             placeholder="Unknown"
+            placeholderTextColor={colors.hint}
             keyboardType={key === 'certNumber' || key === 'year' ? 'number-pad' : 'default'}
           />
         </View>
@@ -192,15 +193,15 @@ export default function ConfirmScreen({ route, navigation }) {
           if (added.current) return;
           added.current = true;
           setAdding(true);
-          addCard(buildCard(form, { category, fromPsa: result.source === 'psa', company: grader }));
+          addCard(buildCard(form, { category, fromPsa: result.source === 'psa', company: grader, byHand: result.source === 'manual' }));
           navigation.popToTop();
         }}
       >
-        <Text style={common.buttonText}>Looks Right: Add to Collection</Text>
+        <Text style={common.buttonText}>{result.source === 'manual' ? 'Add to Collection' : 'Looks Right: Add to Collection'}</Text>
       </TouchableOpacity>
       <Text style={styles.hint}>{account ? 'It will show up in CardBase on your PC.' : 'Saved on this phone. Go to Sync to send it to your PC.'}</Text>
       <TouchableOpacity style={[common.button, styles.secondary]} onPress={() => navigation.goBack()}>
-        <Text style={[common.buttonText, { color: colors.primary }]}>Scan Again</Text>
+        <Text style={[common.buttonText, { color: colors.primary }]}>{result.source === 'manual' ? 'Cancel' : 'Scan Again'}</Text>
       </TouchableOpacity>
 
       {!grader && result.source !== 'manual' && (

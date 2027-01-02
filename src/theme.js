@@ -8,6 +8,7 @@ export const colors = {
   text: '#222',
   muted: '#666',
   border: '#ccc',
+  hint: '#8E8E93', // placeholder text: lighter than typed text
 };
 
 export const common = StyleSheet.create({

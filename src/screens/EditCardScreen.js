@@ -75,6 +75,7 @@ export default function EditCardScreen({ route, navigation }) {
             onChangeText={set(key)}
             accessibilityLabel={label}
             placeholder="Unknown"
+            placeholderTextColor={colors.hint}
             multiline={key === 'notes'}
             keyboardType={key === 'certNumber' || key === 'year' ? 'number-pad' : 'default'}
           />

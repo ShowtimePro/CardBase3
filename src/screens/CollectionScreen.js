@@ -3,6 +3,7 @@ import { FlatList, Image, RefreshControl, StyleSheet, Text, TextInput, Touchable
 import { useCollection } from '../sync/CollectionContext';
 import { cardTitle, gradeLabel } from '../sync/cardModel';
 import { filterCards, filterKind, sortCards, totals } from '../sync/syncCore';
+import { PREVIEW } from '../sync/preview';
 import { colors, common } from '../theme';
 import { confirmRemove } from '../dialogs';
 
@@ -31,7 +32,7 @@ export default function CollectionScreen({ navigation }) {
   useLayoutEffect(() => {
     navigation.setOptions({
       headerRight: () => (
-        <TouchableOpacity onPress={() => navigation.navigate('Sync')} hitSlop={10}>
+        <TouchableOpacity onPress={() => navigation.navigate('Sync')} hitSlop={10} style={styles.headerButton}>
           <Text style={styles.headerLink}>Sync</Text>
         </TouchableOpacity>
       ),
@@ -51,46 +52,55 @@ export default function CollectionScreen({ navigation }) {
 
   const askRemove = (card) => confirmRemove(card, () => c.removeCard(card.id));
 
+  // Scrolls away with the list, so the cards get the screen. Given to the list as an
+  // element (not a component), so typing in the search box keeps its focus.
+  const top = (
+    <View style={styles.summary}>
+      <Text style={styles.total}>{money(t.value)}</Text>
+      <Text style={styles.muted}>{t.count} card{t.count === 1 ? '' : 's'}</Text>
+      <Text style={[styles.status, c.error && styles.error]} numberOfLines={2}>{status}</Text>
+      {c.cards.length > 0 && (
+        <>
+          <TextInput
+            style={styles.search}
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search name, set, grade…"
+            placeholderTextColor={colors.hint}
+            accessibilityLabel="Search your cards"
+            clearButtonMode="while-editing"
+            autoCorrect={false}
+            returnKeyType="search"
+          />
+          <View style={styles.sorts} accessibilityRole="radiogroup" accessibilityLabel="Sort cards">
+            {SORTS.map(([id, label]) => (
+              <TouchableOpacity key={id} style={[styles.sort, sort === id && styles.sortOn]} onPress={() => setSort(id)}
+                accessibilityRole="radio" accessibilityLabel={`Sort by ${label}`} accessibilityState={{ selected: sort === id, checked: sort === id }}>
+                <Text style={[styles.sortText, sort === id && styles.sortTextOn]}>{label}</Text>
+              </TouchableOpacity>
+            ))}
+            {filtered ? <Text style={[styles.muted, styles.shown]}>{shown.length} of {c.cards.length}</Text> : null}
+          </View>
+          <View style={styles.sorts} accessibilityRole="radiogroup" accessibilityLabel="Show cards">
+            {KINDS.map(([id, label]) => (
+              <TouchableOpacity key={id} style={[styles.sort, kind === id && styles.sortOn]} onPress={() => setKind(id)}
+                accessibilityRole="radio" accessibilityLabel={`Show ${label}`} accessibilityState={{ selected: kind === id, checked: kind === id }}>
+                <Text style={[styles.sortText, kind === id && styles.sortTextOn]}>{label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </>
+      )}
+    </View>
+  );
+
   return (
     <View style={styles.flex}>
-      <View style={styles.summary}>
-        <Text style={styles.total}>{money(t.value)}</Text>
-        <Text style={styles.muted}>{t.count} card{t.count === 1 ? '' : 's'}</Text>
-        <Text style={[styles.status, c.error && styles.error]} numberOfLines={2}>{status}</Text>
-        {c.cards.length > 0 && (
-          <>
-            <TextInput
-              style={styles.search}
-              value={query}
-              onChangeText={setQuery}
-              placeholder="Search name, set, grade…"
-              accessibilityLabel="Search your cards"
-              clearButtonMode="while-editing"
-              autoCorrect={false}
-              returnKeyType="search"
-            />
-            <View style={styles.sorts} accessibilityRole="radiogroup" accessibilityLabel="Sort cards">
-              {SORTS.map(([id, label]) => (
-                <TouchableOpacity key={id} style={[styles.sort, sort === id && styles.sortOn]} onPress={() => setSort(id)}
-                  accessibilityRole="radio" accessibilityLabel={`Sort by ${label}`} accessibilityState={{ selected: sort === id, checked: sort === id }}>
-                  <Text style={[styles.sortText, sort === id && styles.sortTextOn]}>{label}</Text>
-                </TouchableOpacity>
-              ))}
-              {filtered ? <Text style={[styles.muted, styles.shown]}>{shown.length} of {c.cards.length}</Text> : null}
-            </View>
-            <View style={styles.sorts} accessibilityRole="radiogroup" accessibilityLabel="Show cards">
-              {KINDS.map(([id, label]) => (
-                <TouchableOpacity key={id} style={[styles.sort, kind === id && styles.sortOn]} onPress={() => setKind(id)}
-                  accessibilityRole="radio" accessibilityLabel={`Show ${label}`} accessibilityState={{ selected: kind === id, checked: kind === id }}>
-                  <Text style={[styles.sortText, kind === id && styles.sortTextOn]}>{label}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </>
-        )}
-      </View>
       <FlatList
+        style={styles.flex}
         data={shown}
+        ListHeaderComponent={top}
+        keyboardShouldPersistTaps="handled"
         keyExtractor={(card) => card.id}
         refreshControl={<RefreshControl refreshing={c.syncing} onRefresh={c.sync} />}
         ListEmptyComponent={<Text style={[styles.muted, styles.empty]}>{filtered ? 'No cards match.' : 'No cards yet. Scan one, or sync to see your PC collection.'}</Text>}
@@ -138,6 +148,8 @@ export default function CollectionScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  // The phone pads the header itself; a browser doesn't.
+  headerButton: { marginRight: PREVIEW ? 16 : 0 },
   headerLink: { color: colors.primary, fontSize: 17 },
   summary: { padding: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
   total: { fontSize: 28, fontWeight: '700', color: colors.text },
@@ -147,12 +159,12 @@ const styles = StyleSheet.create({
   empty: { textAlign: 'center', padding: 32 },
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10, gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
   thumb: { width: 40, height: 56, borderRadius: 4 },
-  noThumb: { backgroundColor: '#eee' },
+  noThumb: { backgroundColor: '#dde1e6' },
   name: { color: colors.text, fontWeight: '600' },
   value: { color: colors.text, fontWeight: '600' },
-  footer: { padding: 16, paddingBottom: 28 },
-  scan: { marginTop: 0 },
-  byHand: { marginTop: 8, backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.primary },
+  footer: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 28, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  scan: { flex: 1, marginTop: 0, minWidth: 0, paddingHorizontal: 8 },
+  byHand: { flex: 1, marginTop: 0, minWidth: 0, paddingHorizontal: 8, backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.primary },
   search: { marginTop: 12, borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, fontSize: 16, color: colors.text },
   sorts: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
   sort: { paddingHorizontal: 12, minHeight: 36, justifyContent: 'center', borderRadius: 18, borderWidth: 1, borderColor: colors.border },

@@ -123,3 +123,10 @@ describe('Authentic slabs', () => {
     expect(parseGrade('AUTHENTIC')).toEqual({ gradeCompany: 'Raw' });
   });
 });
+
+describe('the note on a new card', () => {
+  it('says how it was added', () => {
+    expect(buildCard({ name: 'Made-up' }).notes).toBe('Scanned on phone');
+    expect(buildCard({ name: 'Made-up' }, { byHand: true }).notes).toBe('Added by hand on phone');
+  });
+});

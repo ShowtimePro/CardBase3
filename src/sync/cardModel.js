@@ -37,7 +37,7 @@ function autographOf(form) {
   return { autograph: 'none' };
 }
 
-export function buildCard(form, { category = 'sports', fromPsa = false, company, now = new Date() } = {}) {
+export function buildCard(form, { category = 'sports', fromPsa = false, company, byHand = false, now = new Date() } = {}) {
   const certNumber = clean(form.certNumber);
   const card = {
     id: newId(),
@@ -50,7 +50,7 @@ export function buildCard(form, { category = 'sports', fromPsa = false, company,
     ...autographOf(form),
     certNumber,
     quantity: 1,
-    notes: 'Scanned on phone',
+    notes: byHand ? 'Added by hand on phone' : 'Scanned on phone',
     addedAt: now.toISOString(),
   };
   for (const k of Object.keys(card)) if (card[k] === undefined) delete card[k];

@@ -26,7 +26,7 @@ export default function SyncScreen({ navigation }) {
           <Text style={common.buttonText}>Scan Pairing Code</Text>
         </TouchableOpacity>
         <Text style={[styles.text, styles.gap]}>Can’t scan? Paste the pairing text instead:</Text>
-        <TextInput style={styles.input} value={manual} onChangeText={setManual} accessibilityLabel="Pairing text" placeholder='{"cardbase":1,…}' autoCapitalize="none" autoCorrect={false} multiline />
+        <TextInput style={styles.input} value={manual} onChangeText={setManual} accessibilityLabel="Pairing text" placeholderTextColor={colors.hint} placeholder='{"cardbase":1,…}' autoCapitalize="none" autoCorrect={false} multiline />
         <TouchableOpacity
           style={[common.button, styles.secondary]}
           disabled={!manual.trim()}
@@ -47,8 +47,8 @@ export default function SyncScreen({ navigation }) {
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <Text style={styles.title}>Sign in</Text>
         <Text style={styles.text}>Use the same email and password as CardBase on your PC.</Text>
-        <TextInput style={styles.input} value={email} onChangeText={setEmail} accessibilityLabel="Email" placeholder="Email" autoCapitalize="none" autoCorrect={false} keyboardType="email-address" textContentType="username" />
-        <TextInput style={styles.input} value={password} onChangeText={setPassword} accessibilityLabel="Password" placeholder="Password" secureTextEntry textContentType="password" />
+        <TextInput style={styles.input} value={email} onChangeText={setEmail} accessibilityLabel="Email" placeholderTextColor={colors.hint} placeholder="Email" autoCapitalize="none" autoCorrect={false} keyboardType="email-address" textContentType="username" />
+        <TextInput style={styles.input} value={password} onChangeText={setPassword} accessibilityLabel="Password" placeholderTextColor={colors.hint} placeholder="Password" secureTextEntry textContentType="password" />
         <TouchableOpacity style={common.button} disabled={busy || !email || !password} accessibilityRole="button" accessibilityLabel={busy ? 'Signing in' : 'Sign In'} accessibilityState={{ disabled: busy || !email || !password, busy }} onPress={() => run(async () => { await c.signIn(email, password); setPassword(''); navigation.goBack(); })}>
           {busy ? <ActivityIndicator color="#fff" /> : <Text style={common.buttonText}>Sign In</Text>}
         </TouchableOpacity>
