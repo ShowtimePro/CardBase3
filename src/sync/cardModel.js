@@ -71,6 +71,12 @@ const IDENTITY = ['name', 'year', 'set', 'cardNumber', 'gradeCompany', 'gradeVal
 // Its value and its picture's link were for the old card.
 const VALUE_FIELDS = ['marketValue', 'previousValue', 'marketSource', 'marketCount', 'marketUpdatedAt', 'imageUrl'];
 
+/** What was paid, as typed: "$1,250.50" → 1250.5; blank or not a number → none. */
+function costOf(text) {
+  const t = String(text ?? '').replace(/[$,\s]/g, '');
+  return /^\d*\.?\d+$|^\d+\.$/.test(t) ? Math.round(Number(t) * 100) / 100 : undefined;
+}
+
 /**
  * The changes from the Edit form, as a patch for the card. Like the desktop app,
  * when the edit changes which card or grade it is, its old value and price history
@@ -94,6 +100,7 @@ export function editPatch(card, form) {
     certNumber: clean(form.certNumber),
     quantity: Math.max(1, Math.min(999, Math.round(Number(form.quantity) || 1))),
     notes: clean(form.notes),
+    ...('purchasePrice' in form ? { purchasePrice: costOf(form.purchasePrice) } : {}),
     ...autographOf(form),
   };
   if (next.autograph !== 'graded') next.autoGrade = undefined;
@@ -119,13 +126,6 @@ export function cardAutograph(card) {
   return autoFromText([card.name, card.set].filter(Boolean).join(' '));
 }
 
-const usd = (n) => `$${Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const signed = (n) => `${n >= 0 ? '+' : '−'}${usd(Math.abs(n))}`;
-const day = (iso) => {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-};
-
 const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 
 /**
@@ -146,27 +146,4 @@ export function alreadyOwned(cards, form, { fromPsa = false, company } = {}) {
       && same(c.gradeCompany || 'Raw', draft.gradeCompany) && same(c.gradeValue, draft.gradeValue) && autoKey(c) === autoKey(draft))
     .reduce((n, c) => n + (Number(c.quantity) || 1), 0);
   return { slab, copies };
-}
-
-/** What the PC knows about a card, as short lines for the phone: value, change, cost and gain, PSA population. */
-export function cardSummary(c) {
-  const lines = [];
-  const q = Number(c.quantity) || 1;
-  if (typeof c.marketValue === 'number') {
-    lines.push(`Worth ${usd(c.marketValue)}${q > 1 ? ` each · ${usd(c.marketValue * q)} for ${q}` : ''}`);
-    if (typeof c.previousValue === 'number' && c.previousValue > 0 && c.previousValue !== c.marketValue) {
-      const diff = c.marketValue - c.previousValue;
-      lines.push(`${signed(diff)} (${diff >= 0 ? '+' : '−'}${Math.abs((diff / c.previousValue) * 100).toFixed(1)}%) since the last price update`);
-    }
-    const when = c.marketUpdatedAt && day(c.marketUpdatedAt);
-    if (when) lines.push(`Priced ${when}${typeof c.marketCount === 'number' && c.marketCount > 0 ? ` from ${c.marketCount} sale${c.marketCount === 1 ? '' : 's'}` : ''}`);
-    if (typeof c.purchasePrice === 'number') lines.push(`Cost ${usd(c.purchasePrice)} each · gain ${signed((c.marketValue - c.purchasePrice) * q)}`);
-  } else {
-    lines.push('Not priced yet: the PC prices it at its next price update.');
-    if (typeof c.purchasePrice === 'number') lines.push(`Cost ${usd(c.purchasePrice)} each`);
-  }
-  // Only while it's still a PSA slab (a card cracked out to raw keeps its cert number).
-  const pop = c.gradeCompany === 'PSA' && c.psaPop && c.psaPop.cert === c.certNumber && typeof c.psaPop.total === 'number' ? c.psaPop : null;
-  if (pop) lines.push(`PSA pop ${pop.total.toLocaleString('en-US')}${typeof pop.higher === 'number' ? ` · ${pop.higher.toLocaleString('en-US')} higher` : ''}`);
-  return lines;
 }

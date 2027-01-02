@@ -9,13 +9,21 @@ export const PREVIEW_NO_SYNC = 'This is the browser preview, with made-up cards.
 const card = (n, c) => ({ id: `sample-${n}`, category: 'sports', gradeCompany: 'Raw', autograph: 'none', quantity: 1, addedAt: `2026-12-${30 - n}T12:00:00.000Z`, ...c });
 const priced = (marketValue, previousValue, marketCount, purchasePrice) => ({ marketValue, previousValue, marketCount, purchasePrice, marketUpdatedAt: '2026-12-31T12:00:00.000Z' });
 
+// Made-up card art, drawn here so the preview shows pictures without using anyone's.
+const art = (sky, ground, mark, kind = 'player') => ({ imageUrl: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 350"><defs><linearGradient id="g" x2="0.4" y2="1"><stop stop-color="${sky}"/><stop offset="1" stop-color="${ground}"/></linearGradient></defs><rect width="250" height="350" rx="10" fill="#f4f1ea"/><rect x="12" y="12" width="226" height="326" rx="6" fill="url(#g)"/><path d="M12 250L238 90V150L12 320Z" fill="${mark}" opacity=".35"/><path d="M12 210L238 50V70L12 236Z" fill="#fff" opacity=".22"/>${kind === 'player'
+  ? `<path d="M52 300c6-70 34-94 73-94s67 24 73 94z" fill="${mark}"/><circle cx="125" cy="150" r="42" fill="#1d2330"/><path d="M80 142c4-36 24-50 46-50s42 14 44 50l26 6H80z" fill="${mark}"/>`
+  : `<path d="M125 92l22 40 46-8-26 40 34 34-48 2-6 50-22-36-22 36-6-50-48-2 34-34-26-40 46 8z" fill="${mark}"/><circle cx="125" cy="168" r="20" fill="#fff" opacity=".85"/>`}<rect x="12" y="300" width="226" height="38" fill="#10141f" opacity=".82"/><rect x="28" y="314" width="112" height="9" rx="4" fill="#fff"/><rect x="190" y="314" width="32" height="9" rx="4" fill="${mark}"/></svg>`)}` });
+const check = (raw, psa8, psa9, psa10) => ({ gradeCheck: { raw, psa8, psa9, psa10 } });
+
 const SAMPLES = [
-  card(0, { name: 'Sample Rookie', year: '2020', set: 'Example Chrome', cardNumber: '12', gradeCompany: 'PSA', gradeValue: '10', certNumber: '00000001', psaPop: { cert: '00000001', total: 1234, higher: 0 }, ...priced(420, 395, 14, 180) }),
-  card(1, { name: 'Sample Quarterback', year: '2021', set: 'Example Prizm Silver', cardNumber: '301', gradeCompany: 'PSA', gradeValue: '9', autograph: 'graded', autoGrade: '10', certNumber: '00000002', ...priced(1250.5, 1310, 6, 900) }),
-  card(2, { name: 'Sample Dragon', year: '1999', set: 'Example Base Set', cardNumber: '4/102', category: 'pokemon', ...priced(85.25, 85.25, 22, 60) }),
-  card(3, { name: 'Sample Shortstop With a Very Long Name to Check Wrapping', year: '2019', set: 'Example Update Series Anniversary Edition', cardNumber: 'US175', quantity: 4, ...priced(12.4, 10.9, 30, 5) }),
+  card(0, { name: 'Sample Rookie', year: '2020', set: 'Example Chrome', cardNumber: '12', gradeCompany: 'PSA', gradeValue: '10', certNumber: '00000001', binder: 'Slabs', psaPop: { cert: '00000001', total: 1234, higher: 0 }, purchaseDate: '2025-03-02', ...priced(420, 395, 14, 180), ...art('#1f6fd6', '#0b2350', '#ffb62e') }),
+  card(1, { name: 'Sample Quarterback', year: '2021', set: 'Example Prizm Silver', cardNumber: '301', gradeCompany: 'PSA', gradeValue: '9', autograph: 'graded', autoGrade: '10', certNumber: '00000002', binder: 'Slabs', purchaseDate: '2026-01-15', ...priced(1250.5, 1310, 6, 900), ...art('#c9d3df', '#5f6f86', '#d33a3a') }),
+  card(2, { name: 'Sample Dragon', year: '1999', set: 'Example Base Set', cardNumber: '4/102', category: 'pokemon', purchaseDate: '2024-06-11', ...priced(85.25, 78, 22, 60), ...check(85.25, 190, 410, 1450), ...art('#ffcf6b', '#d9541e', '#7a1d12', 'creature') }),
+  card(3, { name: 'Sample Shortstop With a Very Long Name to Check Wrapping', year: '2019', set: 'Example Update Series Anniversary Edition', cardNumber: 'US175', quantity: 4, purchaseDate: '2024-09-01', ...priced(12.4, 10.9, 30, 5), ...check(12.4, 14, 22, 60) }),
   card(4, { name: 'Sample Pitcher', year: '2022', set: 'Example Heritage', cardNumber: '88', autograph: 'auto' }),
-  card(5, { name: 'Sample Centre', year: '2018', set: 'Example Select', cardNumber: '77', gradeCompany: 'BGS', gradeValue: '9.5', ...priced(210, 240, 9, 225) }),
+  card(5, { name: 'Sample Centre', year: '2018', set: 'Example Select', cardNumber: '77', gradeCompany: 'BGS', gradeValue: '9.5', binder: 'Slabs', purchaseDate: '2025-11-20', ...priced(210, 240, 9, 225), ...art('#5b2a86', '#1b0f3b', '#3fd0c9') }),
+  card(6, { name: 'Sample Sea Serpent', year: '2023', set: 'Example Ocean', cardNumber: '203', category: 'pokemon', purchaseDate: '2026-04-04', ...priced(164, 149.5, 41, 110), ...check(164, 120, 170, 360), ...art('#8fe3f2', '#16588f', '#0e2f63', 'creature') }),
+  card(7, { name: 'Sample Rookie', year: '2020', set: 'Example Update', cardNumber: '250', purchaseDate: '2025-03-02', ...priced(38, 38, 18, 40), ...check(38, 45, 70, 240), ...art('#e85d3a', '#6e1423', '#ffd9a0') }),
 ];
 
 /** A saved collection holding the made-up cards, with nothing waiting to send. */

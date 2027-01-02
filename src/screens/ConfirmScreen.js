@@ -1,14 +1,15 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { Image, Linking, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { colors, common } from '../theme';
+import { Image, Linking, StyleSheet, View } from 'react-native';
+import { Button, Chips, done, Field, LinkText, Page, Txt } from '../ui/parts';
+import Slab from '../ui/Slab';
+import { colors, radius, space } from '../theme';
 import { useCollection } from '../sync/CollectionContext';
-import { alreadyOwned, buildCard } from '../sync/cardModel';
+import { alreadyOwned, buildCard, parseGrade } from '../sync/cardModel';
 import { populationText, verifyUrl } from '../recognition/slabBarcode';
 import { AUTO_GRADES, scannedAutograph } from '../recognition/autograph';
 
 const CATEGORIES = [['sports', 'Sports'], ['pokemon', 'Pokémon'], ['other', 'Other']];
 const AUTOGRAPHS = [['none', 'No auto'], ['auto', 'Auto'], ['graded', 'Auto graded']];
-
 
 const SOURCE_TEXT = {
   psa: 'Verified with PSA by cert number',
@@ -19,10 +20,10 @@ const SOURCE_TEXT = {
 };
 
 function confidenceBadge(result) {
-  if (result.source === 'manual') return { text: 'By hand', color: colors.primary };
-  if (result.source === 'psa') return { text: 'Verified', color: colors.success };
-  if (result.source === 'slab') return { text: 'Fill in details', color: colors.warning };
-  if (result.needsReview) return { text: `Check this (${Math.round(result.confidence * 100)}%)`, color: colors.warning };
+  if (result.source === 'manual') return { text: result.picked ? 'From the sets' : 'By hand', color: colors.primary };
+  if (result.source === 'psa') return { text: 'Verified', color: colors.successFill };
+  if (result.source === 'slab') return { text: 'Fill in details', color: colors.warningFill };
+  if (result.needsReview) return { text: `Check this (${Math.round(result.confidence * 100)}%)`, color: colors.warningFill };
   return { text: `Likely (${Math.round(result.confidence * 100)}%)`, color: colors.primary };
 }
 
@@ -48,7 +49,7 @@ const FIELDS = [
 ];
 
 export default function ConfirmScreen({ route, navigation }) {
-  const { result, photoUri, lines } = route.params;
+  const { result, photoUri, lines, extra } = route.params;
   const { card, grader } = result; // grader is set only for barcode scans
   useLayoutEffect(() => {
     if (result.source === 'manual') navigation.setOptions({ title: 'Add Card' });
@@ -81,160 +82,82 @@ export default function ConfirmScreen({ route, navigation }) {
     setForm((f) => ({ ...f, [key]: value }));
   };
 
+  const byHand = result.source === 'manual';
+  // The slab fills in as you type.
+  const draft = { ...form, ...parseGrade(form.gradeValue, { certNumber: form.certNumber, fromPsa: result.source === 'psa', company: grader }), name: form.name || ' ', category };
+  const add = () => {
+    if (added.current) return;
+    added.current = true;
+    setAdding(true);
+    // A card picked from the Pokémon sets keeps its picture and id, unless it was changed into another card.
+    const same = extra && ['name', 'set', 'cardNumber'].every((k) => form[k].trim() === (card[k] || ''));
+    addCard({ ...buildCard(form, { category, fromPsa: result.source === 'psa', company: grader, byHand }), ...(same ? extra : {}) });
+    done();
+    navigation.popToTop();
+  };
+
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      {photoUri && <Image source={{ uri: photoUri }} style={styles.photo} resizeMode="contain" />}
-      <View style={[styles.badge, { backgroundColor: badge.color }]}>
-        <Text style={styles.badgeText}>{badge.text}</Text>
+    <Page>
+      <View style={styles.stage}>
+        {photoUri ? <Image source={{ uri: photoUri }} style={styles.photo} resizeMode="contain" accessibilityLabel="The photo you took" /> : <Slab card={draft} imageUrl={extra?.imageUrl} width={132} />}
+        <View style={styles.about}>
+          <View style={[styles.badge, { backgroundColor: badge.color }]}><Txt variant="small" style={styles.badgeText}>{badge.text}</Txt></View>
+          <Txt variant="small">{extra ? 'Check the details, add the grade if it has one, then add it.' : SOURCE_TEXT[result.source]}</Txt>
+          {population && <Txt variant="small">{population}</Txt>}
+        </View>
       </View>
-      <Text style={styles.source}>{SOURCE_TEXT[result.source]}</Text>
-      {population && <Text style={styles.source}>{population}</Text>}
-      {result.notes.map((n) => (
-        <Text key={n} style={styles.note}>{n}</Text>
+      {result.notes.map((n) => <Txt key={n} variant="small" style={styles.note}>{n}</Txt>)}
+      {verify && (
+        <Button title={`Open ${company} Verification`} variant="secondary" accessibilityRole="link" accessibilityHint="Opens the grading company’s website"
+          onPress={() => { setLinkError(null); Linking.openURL(verify).catch(() => setLinkError(`Couldn’t open ${verify}`)); }} />
+      )}
+      {linkError && <Txt variant="small" style={styles.note}>{linkError}</Txt>}
+
+      {FIELDS.map(([key, name]) => (
+        <Field key={key} label={key === 'certNumber' ? `${company || 'PSA'} ${name}` : name} value={form[key]} onChangeText={update(key)}
+          placeholder={key === 'gradeValue' ? 'Like PSA 10; empty for raw' : 'Unknown'} keyboardType={key === 'certNumber' || key === 'year' ? 'number-pad' : 'default'} />
       ))}
 
-      {verify && (
-        <TouchableOpacity
-          style={[common.button, styles.secondary]}
-          onPress={() => {
-            setLinkError(null);
-            Linking.openURL(verify).catch(() => setLinkError(`Couldn’t open ${verify}`));
-          }}
-          accessibilityRole="link"
-          accessibilityLabel={`Open ${company} verification`}
-          accessibilityHint="Opens the grading company’s website"
-        >
-          <Text style={[common.buttonText, { color: colors.primary }]}>Open {company} verification</Text>
-        </TouchableOpacity>
-      )}
-      {linkError && <Text style={styles.note}>{linkError}</Text>}
-
-      {FIELDS.map(([key, name]) => {
-        const label = key === 'certNumber' ? `${company || 'PSA'} ${name}` : name;
-        return (
-        <View key={key} style={styles.field}>
-          <Text style={styles.label}>{label}</Text>
-          <TextInput
-            style={styles.input}
-            value={form[key]}
-            onChangeText={update(key)}
-            accessibilityLabel={label}
-            placeholder="Unknown"
-            placeholderTextColor={colors.hint}
-            keyboardType={key === 'certNumber' || key === 'year' ? 'number-pad' : 'default'}
-          />
-        </View>
-        );
-      })}
-
-      <Text style={[styles.label, { marginTop: 12 }]}>Autograph</Text>
-      <View style={styles.segments} accessibilityRole="radiogroup" accessibilityLabel="Autograph">
-        {AUTOGRAPHS.map(([id, label]) => (
-          <TouchableOpacity
-            key={id}
-            style={[styles.segment, form.autograph === id && styles.segmentOn]}
-            onPress={() => setForm((f) => ({ ...f, autograph: id }))}
-            accessibilityRole="radio"
-            accessibilityLabel={label}
-            accessibilityState={{ selected: form.autograph === id, checked: form.autograph === id }}
-          >
-            <Text style={[styles.segmentText, form.autograph === id && styles.segmentTextOn]}>{label}</Text>
-          </TouchableOpacity>
-        ))}
+      <View style={styles.block}>
+        <Txt variant="small">Autograph</Txt>
+        <Chips options={AUTOGRAPHS} value={form.autograph} onChange={update('autograph')} label="Autograph" />
       </View>
       {form.autograph === 'graded' && (
-        <>
-          <Text style={styles.autoHint}>Signature grade</Text>
-          <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Signature grade">
-            {AUTO_GRADES.map((g) => (
-              <TouchableOpacity
-                key={g}
-                style={[styles.chip, form.autoGrade === g && styles.segmentOn]}
-                onPress={() => setForm((f) => ({ ...f, autoGrade: g }))}
-                accessibilityRole="radio"
-                accessibilityLabel={`Auto ${g}`}
-                accessibilityState={{ selected: form.autoGrade === g, checked: form.autoGrade === g }}
-              >
-                <Text style={[styles.segmentText, form.autoGrade === g && styles.segmentTextOn]}>{g}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </>
+        <View style={styles.block}>
+          <Txt variant="small">Signature grade</Txt>
+          <Chips options={AUTO_GRADES.map((g) => [g, g])} value={form.autoGrade} onChange={update('autoGrade')} label="Signature grade" />
+        </View>
       )}
-      <Text style={styles.autoHint}>Signed copies sell for very different prices, so CardBase prices them apart.</Text>
-
-      <Text style={[styles.label, { marginTop: 12 }]}>Type</Text>
-      <View style={styles.segments} accessibilityRole="radiogroup" accessibilityLabel="Type">
-        {CATEGORIES.map(([id, label]) => (
-          <TouchableOpacity
-            key={id}
-            style={[styles.segment, category === id && styles.segmentOn]}
-            onPress={() => setCategory(id)}
-            accessibilityRole="radio"
-            accessibilityLabel={label}
-            accessibilityState={{ selected: category === id, checked: category === id }}
-          >
-            <Text style={[styles.segmentText, category === id && styles.segmentTextOn]}>{label}</Text>
-          </TouchableOpacity>
-        ))}
+      <View style={styles.block}>
+        <Txt variant="small">Type</Txt>
+        <Chips options={CATEGORIES} value={category} onChange={setCategory} label="Type" />
       </View>
 
       {owned.slab ? (
-        <Text style={styles.owned} accessibilityRole="alert">
-          This slab is already in your collection (cert {owned.slab.certNumber}). Adding it again makes a second entry.
-        </Text>
+        <Txt style={styles.owned} accessibilityRole="alert">This slab is already in your collection (cert {owned.slab.certNumber}). Adding it again makes a second entry.</Txt>
       ) : owned.copies > 0 ? (
-        <Text style={styles.owned}>You already have {owned.copies} of these. Adding makes {owned.copies + 1}.</Text>
+        <Txt style={styles.owned}>You already have {owned.copies} of these. Adding makes {owned.copies + 1}.</Txt>
       ) : null}
-      <TouchableOpacity
-        style={common.button}
-        disabled={adding || !form.name.trim()}
-        onPress={() => {
-          if (added.current) return;
-          added.current = true;
-          setAdding(true);
-          addCard(buildCard(form, { category, fromPsa: result.source === 'psa', company: grader, byHand: result.source === 'manual' }));
-          navigation.popToTop();
-        }}
-      >
-        <Text style={common.buttonText}>{result.source === 'manual' ? 'Add to Collection' : 'Looks Right: Add to Collection'}</Text>
-      </TouchableOpacity>
-      <Text style={styles.hint}>{account ? 'It will show up in CardBase on your PC.' : 'Saved on this phone. Go to Sync to send it to your PC.'}</Text>
-      <TouchableOpacity style={[common.button, styles.secondary]} onPress={() => navigation.goBack()}>
-        <Text style={[common.buttonText, { color: colors.primary }]}>{result.source === 'manual' ? 'Cancel' : 'Scan Again'}</Text>
-      </TouchableOpacity>
+      <Button title={byHand ? 'Add to Collection' : 'Looks Right: Add to Collection'} disabled={adding || !form.name.trim()} onPress={add} />
+      <Button title={byHand ? 'Cancel' : 'Scan Again'} variant="secondary" onPress={() => navigation.goBack()} />
+      <Txt variant="small" style={styles.centre}>{account ? 'It will show up in CardBase on your PC.' : 'Saved on this phone. Go to Sync to send it to your PC.'}</Txt>
 
-      {!grader && result.source !== 'manual' && (
-        <TouchableOpacity onPress={() => setShowText((s) => !s)}>
-          <Text style={styles.link}>{showText ? 'Hide' : 'Show'} recognised text</Text>
-        </TouchableOpacity>
-      )}
-      {showText && <Text style={styles.raw}>{lines.join('\n') || '(none)'}</Text>}
-    </ScrollView>
+      {!grader && !byHand && <View style={styles.centreBox}><LinkText onPress={() => setShowText((s) => !s)}>{showText ? 'Hide' : 'Show'} recognised text</LinkText></View>}
+      {showText && <Txt variant="tiny" style={styles.raw}>{lines.join('\n') || '(none)'}</Txt>}
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 20, alignItems: 'stretch' },
-  photo: { width: '100%', height: 280, backgroundColor: '#eee', borderRadius: 8 },
-  badge: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, marginTop: 12 },
-  badgeText: { color: '#fff', fontWeight: '600' },
-  source: { color: colors.muted, marginTop: 6 },
-  note: { color: colors.warning, marginTop: 4 },
-  owned: { color: colors.warning, marginTop: 16, fontWeight: '600' },
-  field: { marginTop: 12 },
-  label: { fontSize: 13, color: colors.muted, marginBottom: 4 },
-  input: { borderWidth: 1, borderColor: colors.border, borderRadius: 6, padding: 10, fontSize: 16, color: colors.text },
-  hint: { marginTop: 8, color: colors.muted, textAlign: 'center', fontSize: 13 },
-  segments: { flexDirection: 'row', borderWidth: 1, borderColor: colors.primary, borderRadius: 6, overflow: 'hidden' },
-  segment: { flex: 1, paddingVertical: 8, alignItems: 'center' },
-  segmentOn: { backgroundColor: colors.primary },
-  segmentText: { color: colors.primary },
-  segmentTextOn: { color: '#fff', fontWeight: '600' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
-  chip: { minWidth: 44, minHeight: 44, paddingHorizontal: 10, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: colors.primary, borderRadius: 6 },
-  autoHint: { color: colors.muted, fontSize: 13, marginTop: 6 },
-  secondary: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.primary },
-  link: { color: colors.primary, textAlign: 'center', marginTop: 20 },
-  raw: { fontFamily: 'monospace', fontSize: 12, color: colors.muted, marginTop: 8 },
+  stage: { flexDirection: 'row', gap: space.lg, alignItems: 'center' },
+  photo: { width: 132, height: 185, backgroundColor: colors.surface, borderRadius: radius.md },
+  about: { flex: 1, gap: 8 },
+  badge: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.full },
+  badgeText: { color: '#fff', fontWeight: '700' },
+  block: { gap: 8 },
+  note: { color: colors.warning },
+  owned: { color: colors.warning, fontWeight: '600' },
+  centre: { textAlign: 'center' },
+  centreBox: { alignItems: 'center' },
+  raw: { fontFamily: 'monospace' },
 });
