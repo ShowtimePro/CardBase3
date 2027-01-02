@@ -49,7 +49,7 @@ const Nothing = () => null;
 function Tabs() {
   const insets = useSafeAreaInsets();
   return (
-    <Tab.Navigator screenOptions={{ headerShown: false, tabBarActiveTintColor: colors.text, tabBarInactiveTintColor: colors.muted, tabBarStyle: [styles.bar, { height: 62 + insets.bottom }], tabBarLabel: ({ color, children }) => <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[styles.tabLabel, { color }]}>{children}</Text> }}>
+    <Tab.Navigator screenOptions={{ headerShown: false, tabBarActiveTintColor: colors.text, tabBarInactiveTintColor: colors.muted, tabBarStyle: [styles.bar, { height: 62 + insets.bottom }], tabBarLabel: ({ color, children }) => <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.15} style={[styles.tabLabel, { color }]}>{children}</Text> }}>
       <Tab.Screen name="Home" component={HomeScreen} options={{ tabBarIcon: icon(House) }} />
       <Tab.Screen name="Collection" component={CollectionScreen} options={{ tabBarIcon: icon(Library) }} />
       <Tab.Screen name="ScanTab" component={Nothing} options={({ navigation }) => ({ tabBarButton: () => <ScanButton onPress={() => navigation.navigate('Scan')} /> })} />
@@ -101,7 +101,7 @@ const styles = StyleSheet.create({
   desk: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#242A38' },
   phone: { width: 390, maxWidth: '100%', height: 844, maxHeight: '100%', overflow: 'hidden', backgroundColor: colors.bg },
   bar: { backgroundColor: colors.surface, borderTopColor: colors.border, paddingTop: 4 },
-  tabLabel: { fontSize: 11, fontWeight: '600' },
+  tabLabel: { fontSize: 11, fontWeight: '600', letterSpacing: -0.2 },
   scanSlot: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   scan: { width: 54, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
 });

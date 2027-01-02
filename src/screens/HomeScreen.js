@@ -7,7 +7,7 @@ import { historyRange, watchRows } from '../lib/extras';
 import { syncStatus } from '../lib/syncStatus';
 import { MANUAL } from '../lib/manual';
 import { Button, Change, Chips, Empty, LinkText, Page, Panel, Row, Section, Shelf, toneOf, Txt } from '../ui/parts';
-import { Eye, RefreshCw, TriangleAlert } from '../ui/icons';
+import { Eye, Library, RefreshCw, TriangleAlert } from '../ui/icons';
 import { LineChart } from '../ui/LineChart';
 import { useWidth } from '../ui/useWidth';
 import { categoryColors, colors, radius, space } from '../theme';
@@ -40,6 +40,10 @@ export default function HomeScreen({ navigation }) {
           <RefreshCw size={14} color={colors.muted} />
         </Pressable>
       </View>
+
+      {c.showingSamples && (
+        <Panel><Row icon={Library} title="These cards are made up" note="Connect to see your real collection" onPress={() => navigation.navigate('Sync')} /></Panel>
+      )}
 
       {c.cards.length === 0 ? (
         <Empty title="Your display case is empty" text="Scan a card, type one in, or pair with CardBase on your PC to bring your collection here.">
