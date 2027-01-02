@@ -30,7 +30,7 @@ export default function SyncScreen({ navigation }) {
         <Field label="Publishable key" value={key} onChangeText={setKey} placeholder="sb_publishable_…" autoCapitalize="none" autoCorrect={false} />
         <Button title="Connect" disabled={!url.trim() || !key.trim()} onPress={() => run(async () => {
           const cfg = checkConfig({ url: url.trim(), key: key.trim() });
-          if (!cfg) throw new Error('Check both boxes. The address looks like https://abcdefgh.supabase.co, and the key starts with sb_publishable_ (not the secret key).');
+          if (!cfg) throw new Error('Check what you typed in both fields. The project URL looks like https://abcdefgh.supabase.co, and the key starts with sb_publishable_ (not the secret key).');
           await c.pair(cfg);
           setKey('');
         })} />
