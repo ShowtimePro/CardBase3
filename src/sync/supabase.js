@@ -96,8 +96,23 @@ export function createSupabase({ getConfig, loadSession, saveSession, clearSessi
     /** What the PC sends besides cards. `missing`: that table isn't in the project yet. */
     async pullExtras(since) {
       try {
-        const rows = await authed(`/rest/v1/${EXTRAS_TABLE}?select=id,data,updated_at${since ? `&updated_at=gt.${encodeURIComponent(since)}` : ''}&order=updated_at.asc`);
+        const rows = await authed(`/rest/v1/${EXTRAS_TABLE}?select=id,data,updated_at&id=not.like.phone:*${since ? `&updated_at=gt.${encodeURIComponent(since)}` : ''}&order=updated_at.asc`);
         return { missing: false, rows: rows || [] };
+      } catch (e) {
+        if (e.status === 404) return { missing: true };
+        throw e;
+      }
+    },
+    /** Leaves changes for the PC to apply. `missing`: that table isn't in the project yet. */
+    async pushActions(rows, userId) {
+      if ((await loadSession())?.user?.id !== userId) throw new Error('The account changed while syncing. Sync again.');
+      try {
+        await authed(`/rest/v1/${EXTRAS_TABLE}?on_conflict=user_id,id`, {
+          method: 'POST',
+          body: rows.map((r) => ({ user_id: userId, ...r })),
+          headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        });
+        return { missing: false };
       } catch (e) {
         if (e.status === 404) return { missing: true };
         throw e;

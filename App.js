@@ -24,6 +24,9 @@ import InsightsScreen from './src/screens/InsightsScreen';
 import WatchlistScreen from './src/screens/WatchlistScreen';
 import AlertsScreen from './src/screens/AlertsScreen';
 import SalesScreen from './src/screens/SalesScreen';
+import WatchItemScreen from './src/screens/WatchItemScreen';
+import AlertEditScreen from './src/screens/AlertEditScreen';
+import SellScreen from './src/screens/SellScreen';
 import GradingScreen from './src/screens/GradingScreen';
 import SyncScreen from './src/screens/SyncScreen';
 import PairScreen from './src/screens/PairScreen';
@@ -85,6 +88,9 @@ export default function App() {
             <Stack.Screen name="Player" component={PlayerScreen} options={({ route }) => ({ title: route.params.name })} />
             <Stack.Screen name="Insights" component={InsightsScreen} />
             <Stack.Screen name="Watchlist" component={WatchlistScreen} />
+            <Stack.Screen name="WatchItem" component={WatchItemScreen} options={({ route }) => ({ title: route.params?.id ? 'Watching' : 'Watch a Card' })} />
+            <Stack.Screen name="AlertEdit" component={AlertEditScreen} options={{ title: 'Price Alert' }} />
+            <Stack.Screen name="Sell" component={SellScreen} options={{ title: 'Sold It' }} />
             <Stack.Screen name="Alerts" component={AlertsScreen} options={{ title: 'Price Alerts' }} />
             <Stack.Screen name="Sales" component={SalesScreen} />
             <Stack.Screen name="Grading" component={GradingScreen} options={{ title: 'Grading Batches' }} />

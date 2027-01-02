@@ -132,6 +132,22 @@ export const ShareRow = ({ label, value, share, note, color = colors.brandFrom, 
   return onPress ? <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.share, pressed && styles.rowOn]}>{body}</Pressable> : <View style={styles.share}>{body}</View>;
 };
 
+/** How many copies, from 1 up to `max`. */
+export function Stepper({ value, onChange, max = Infinity }) {
+  const step = (sign, label, next, disabled) => (
+    <Pressable onPress={() => { tap(); onChange(next); }} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} style={({ pressed }) => [styles.step, disabled && { opacity: 0.35 }, press(pressed)]}><Txt variant="heading">{sign}</Txt></Pressable>
+  );
+  return (
+    <View style={styles.stepper}>
+      {step('−', 'One fewer copy', value - 1, value <= 1)}
+      <Txt variant="heading" style={styles.stepCount} accessibilityLabel={`${value} cop${value === 1 ? 'y' : 'ies'}`}>{value}</Txt>
+      {step('+', 'One more copy', value + 1, value >= max)}
+    </View>
+  );
+}
+/** Beside something changed here that the PC hasn't applied yet. */
+export const Waiting = () => <Txt variant="tiny" style={{ color: colors.link }}>Waiting for your PC</Txt>;
+
 export const Empty = ({ title, text, children }) => <View style={styles.empty}><Txt variant="heading" style={styles.centre}>{title}</Txt>{text ? <Txt variant="small" style={styles.centre}>{text}</Txt> : null}{children}</View>;
 export const Loading = ({ text }) => <View style={styles.empty}><ActivityIndicator color={colors.link} /><Txt variant="small">{text}</Txt></View>;
 
@@ -174,5 +190,8 @@ const styles = StyleSheet.create({
   shareHead: { flexDirection: 'row', gap: space.md, alignItems: 'baseline' },
   track: { height: 6, borderRadius: 3, backgroundColor: colors.raised, overflow: 'hidden' },
   bar: { height: 6, borderRadius: 3 },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
+  step: { width: 46, height: 46, borderRadius: 23, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
+  stepCount: { minWidth: 32, textAlign: 'center' },
   empty: { alignItems: 'center', gap: space.md, paddingVertical: 48, paddingHorizontal: space.lg },
 });

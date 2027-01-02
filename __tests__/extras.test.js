@@ -29,7 +29,7 @@ describe('what the PC sends besides cards', () => {
       fetchImpl: async (url) => { urls.push(url); return { ok: status === 200, status, text: async () => (status === 200 ? '[]' : '{"message":"x"}') }; },
     });
     expect(await make(200).pullExtras('2026-01-01T00:00:00Z')).toEqual({ missing: false, rows: [] });
-    expect(urls[0]).toContain('/rest/v1/cardbase_extras?select=id,data,updated_at&updated_at=gt.2026-01-01');
+    expect(urls[0]).toContain('/rest/v1/cardbase_extras?select=id,data,updated_at&id=not.like.phone:*&updated_at=gt.2026-01-01');
     expect(await make(404).pullExtras()).toEqual({ missing: true });
     await expect(make(500).pullExtras()).rejects.toThrow('Sync error');
   });

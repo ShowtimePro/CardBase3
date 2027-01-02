@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { Button, Chips, done, Empty, Field, Page, Txt } from '../ui/parts';
-import { colors, space } from '../theme';
+import { StyleSheet, View } from 'react-native';
+import { Button, Chips, done, Empty, Field, Page, Stepper, Txt } from '../ui/parts';
+import { space } from '../theme';
 import { confirmRemove } from '../dialogs';
 import { useCollection } from '../sync/CollectionContext';
 import { cardAutograph, cardTitle, editPatch, gradeText } from '../sync/cardModel';
@@ -67,11 +67,7 @@ export default function EditCardScreen({ route, navigation }) {
 
       <View style={styles.block}>
         <Txt variant="small">Copies</Txt>
-        <View style={styles.stepper}>
-          <Step sign="−" label="One fewer copy" disabled={quantity <= 1} onPress={() => set('quantity')(String(Math.max(1, quantity - 1)))} />
-          <Txt variant="heading" style={styles.count} accessibilityLabel={`${quantity} cop${quantity === 1 ? 'y' : 'ies'}`}>{quantity}</Txt>
-          <Step sign="+" label="One more copy" onPress={() => set('quantity')(String(quantity + 1))} />
-        </View>
+        <Stepper value={quantity} onChange={(n) => set('quantity')(String(n))} />
       </View>
 
       <View style={styles.block}>
@@ -92,14 +88,7 @@ export default function EditCardScreen({ route, navigation }) {
   );
 }
 
-const Step = ({ sign, label, disabled, onPress }) => (
-  <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled }} style={({ pressed }) => [styles.step, disabled && { opacity: 0.35 }, pressed && { opacity: 0.65 }]}><Txt variant="heading">{sign}</Txt></Pressable>
-);
-
 const styles = StyleSheet.create({
   block: { gap: 8 },
-  stepper: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
-  step: { width: 46, height: 46, borderRadius: 23, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
-  count: { minWidth: 32, textAlign: 'center' },
   save: { marginTop: space.sm },
 });
