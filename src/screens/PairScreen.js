@@ -11,11 +11,11 @@ export default function PairScreen({ navigation }) {
   const [message, setMessage] = useState('Point the camera at the code on your PC.');
   const done = useRef(false);
 
-  if (!permission) return <View />;
+  if (!permission) return <View style={styles.flex} />;
   if (!permission.granted) {
     return (
       <View style={common.center}>
-        <Text>CardBase needs the camera to read the pairing code.</Text>
+        <Text style={styles.message}>CardBase needs the camera to read the pairing code.</Text>
         {/* After a permanent "no" the system won't ask again; only Settings can turn it on. */}
         <TouchableOpacity style={common.button} onPress={permission.canAskAgain ? requestPermission : () => Linking.openSettings()}>
           <Text style={common.buttonText}>{permission.canAskAgain ? 'Allow Camera' : 'Open Settings'}</Text>
@@ -48,6 +48,6 @@ export default function PairScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
+  flex: { flex: 1, backgroundColor: colors.bg },
   message: { padding: 16, textAlign: 'center', color: colors.text },
 });

@@ -1,0 +1,20 @@
+// The same icon family as the desktop app, imported one by one to keep the app small.
+export { default as ArrowLeftRight } from 'lucide-react-native/icons/arrow-left-right';
+export { default as Award } from 'lucide-react-native/icons/award';
+export { default as Calculator } from 'lucide-react-native/icons/calculator';
+export { default as ChevronRight } from 'lucide-react-native/icons/chevron-right';
+export { default as ExternalLink } from 'lucide-react-native/icons/external-link';
+export { default as House } from 'lucide-react-native/icons/house';
+export { default as Layers } from 'lucide-react-native/icons/layers';
+export { default as LayoutGrid } from 'lucide-react-native/icons/layout-grid';
+export { default as Library } from 'lucide-react-native/icons/library';
+export { default as Lightbulb } from 'lucide-react-native/icons/lightbulb';
+export { default as List } from 'lucide-react-native/icons/list';
+export { default as Plus } from 'lucide-react-native/icons/plus';
+export { default as RefreshCw } from 'lucide-react-native/icons/refresh-cw';
+export { default as ScanLine } from 'lucide-react-native/icons/scan-line';
+export { default as Search } from 'lucide-react-native/icons/search';
+export { default as TriangleAlert } from 'lucide-react-native/icons/triangle-alert';
+export { default as Users } from 'lucide-react-native/icons/users';
+export { default as Wrench } from 'lucide-react-native/icons/wrench';
+export { default as X } from 'lucide-react-native/icons/x';

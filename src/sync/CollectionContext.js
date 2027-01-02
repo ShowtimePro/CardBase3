@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { createSupabase } from './supabase';
 import * as core from './syncCore';
+import { PREVIEW, PREVIEW_NO_SYNC, previewCollection } from './preview';
 
 const DATA_KEY = 'cardbase.collection.v1';
 const CONFIG_KEY = 'cardbase.cloud.config.v1';
@@ -24,7 +25,8 @@ const readJson = async (key) => {
   }
 };
 
-const readConfig = async () => core.checkConfig(await readJson(CONFIG_KEY));
+// No config means no sync: the browser preview never has one.
+const readConfig = async () => PREVIEW ? null : core.checkConfig(await readJson(CONFIG_KEY));
 
 /** Loads the saved collection. `ok: false` means it is there but couldn't be read. */
 async function loadCollection() {
@@ -34,6 +36,7 @@ async function loadCollection() {
   } catch {
     return { ok: false };
   }
+  if (PREVIEW && raw === null) return { ok: true, local: previewCollection(core.emptyLocal()) };
   try {
     return { ok: true, local: core.parseSaved(raw) };
   } catch {
@@ -175,6 +178,7 @@ export function CollectionProvider({ children }) {
       setTimeout(sync, 0);
     },
     async pair(raw) {
+      if (PREVIEW) throw new Error(PREVIEW_NO_SYNC);
       const next = core.checkConfig(raw);
       if (!next) throw new Error('That isn’t a CardBase pairing code.');
       const prev = await readConfig();
@@ -194,6 +198,7 @@ export function CollectionProvider({ children }) {
       setAccount(null);
     },
     async signIn(email, password) {
+      if (PREVIEW) throw new Error(PREVIEW_NO_SYNC);
       const user = await supabase.signIn(email, password);
       generation.current++;
       // Signing in pulls the whole cloud copy again. If it is a different

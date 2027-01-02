@@ -52,6 +52,16 @@ After the development build is installed, start the dev server with:
 npx expo start
 ```
 
+### In a browser, to look at the screens
+
+```bash
+npm run web
+```
+
+shows the app in a phone-sized frame on your computer, with made-up cards. It
+never syncs, and card photos can't be read there. It's for checking how things
+look and taking screenshots.
+
 ### On an iPhone
 
 Step-by-step, including updating to a new version: [docs/iphone-update.md](docs/iphone-update.md).

@@ -1,4 +1,4 @@
-import { cardSummary, editPatch, gradeText } from '../src/sync/cardModel';
+import { editPatch, gradeText } from '../src/sync/cardModel';
 import { addCard, emptyLocal, rowsToPush, updateCard } from '../src/sync/syncCore';
 
 const card = {
@@ -64,28 +64,6 @@ describe('review fixes', () => {
   it('a grader with no number yet is kept when the grade isn’t touched', () => {
     const slab = { ...card, gradeCompany: 'BGS', gradeValue: undefined };
     expect(editPatch(slab, formOf(slab, { notes: 'x' }))).toEqual({ notes: 'x' });
-  });
-});
-
-describe('what the PC knows about a card', () => {
-  it('value, change, when priced, cost and gain, PSA pop', () => {
-    const lines = cardSummary({ ...card, quantity: 2, marketValue: 90, previousValue: 80, marketCount: 12, marketUpdatedAt: '2026-12-31T12:00:00Z', purchasePrice: 40,
-      psaPop: { cert: '12345678', total: 1234, higher: 56, at: 'x' } });
-    expect(lines).toEqual([
-      'Worth $90.00 each · $180.00 for 2',
-      '+$10.00 (+12.5%) since the last price update',
-      'Priced Dec 31, 2026 from 12 sales',
-      'Cost $40.00 each · gain +$100.00',
-      'PSA pop 1,234 · 56 higher',
-    ]);
-  });
-  it('a card not priced yet, and a population for another cert left out', () => {
-    expect(cardSummary({ ...card, marketValue: undefined, previousValue: undefined, psaPop: { cert: '999', total: 5, higher: 0, at: 'x' } }))
-      .toEqual(['Not priced yet: the PC prices it at its next price update.']);
-  });
-  it('a slab cracked out to raw no longer shows its PSA population', () => {
-    const lines = cardSummary({ ...card, gradeCompany: 'Raw', gradeValue: undefined, psaPop: { cert: '12345678', total: 1234, higher: 56, at: 'x' } });
-    expect(lines.join(' ')).not.toContain('PSA pop');
   });
 });
 

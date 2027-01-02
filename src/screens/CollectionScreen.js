@@ -1,165 +1,147 @@
-import React, { useLayoutEffect, useMemo, useState } from 'react';
-import { Alert, FlatList, Image, RefreshControl, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { FlatList, Pressable, RefreshControl, StyleSheet, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCollection } from '../sync/CollectionContext';
 import { cardTitle, gradeLabel } from '../sync/cardModel';
-import { filterCards, filterKind, sortCards, totals } from '../sync/syncCore';
-import { colors, common } from '../theme';
-
-const money = (n) => `$${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-
-function ago(iso) {
-  if (!iso) return 'not yet';
-  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-  if (m < 1) return 'just now';
-  if (m < 60) return `${m} min ago`;
-  const h = Math.round(m / 60);
-  return h < 24 ? `${h} h ago` : new Date(iso).toLocaleDateString();
-}
+import { filterCards, filterKind, sortCards } from '../sync/syncCore';
+import { binders, cardChange, lineValue, summary } from '../lib/portfolio';
+import { money, plural } from '../lib/format';
+import { syncStatus } from '../lib/syncStatus';
+import { MANUAL } from '../lib/manual';
+import { confirmRemove } from '../dialogs';
+import { Button, cardLabel, CardTile, Change, Chips, Empty, tap, Txt } from '../ui/parts';
+import { LayoutGrid, List, Plus, Search } from '../ui/icons';
+import Slab from '../ui/Slab';
+import { useWidth } from '../ui/useWidth';
+import { colors, radius, space } from '../theme';
 
 const SORTS = [['newest', 'Newest'], ['value', 'Value'], ['name', 'Name']];
-const KINDS = [['all', 'All'], ['graded', 'Graded'], ['raw', 'Raw'], ['signed', 'Signed']];
+const KINDS = [['all', 'All'], ['graded', 'Graded'], ['raw', 'Raw'], ['signed', 'Signed'], ['unpriced', 'Not priced'], ['no-cost', 'No cost']];
+const GAP = 16;
 
-export default function CollectionScreen({ navigation }) {
+export default function CollectionScreen({ navigation, route }) {
   const c = useCollection();
+  const insets = useSafeAreaInsets();
+  const width = useWidth();
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState('newest');
   const [kind, setKind] = useState('all');
-  const shown = useMemo(() => sortCards(filterKind(filterCards(c.cards || [], query, gradeLabel), kind), sort), [c.cards, query, kind, sort]);
-  const filtered = query || kind !== 'all';
+  const [binder, setBinder] = useState(null);
+  const [grid, setGrid] = useState(true);
+  // Home opens this screen with a filter already on.
+  useEffect(() => {
+    if (!route.params) return;
+    if (route.params.kind) { setKind(route.params.kind); setBinder(null); setQuery(''); }
+    if (route.params.sort) setSort(route.params.sort);
+  }, [route.params]);
 
-  useLayoutEffect(() => {
-    navigation.setOptions({
-      headerRight: () => (
-        <TouchableOpacity onPress={() => navigation.navigate('Sync')} hitSlop={10}>
-          <Text style={styles.headerLink}>Sync</Text>
-        </TouchableOpacity>
-      ),
-    });
-  }, [navigation]);
+  const folders = useMemo(() => binders(c.cards), [c.cards]);
+  const inBinder = binder && folders.includes(binder) ? binder : null;
+  const shown = useMemo(() => {
+    const list = filterKind(filterCards(c.cards, query, gradeLabel), kind);
+    return sortCards(inBinder ? list.filter((x) => x.binder?.trim() === inBinder) : list, sort);
+  }, [c.cards, query, kind, inBinder, sort]);
+  if (!c.ready) return <View style={styles.flex} />;
+  const filtered = query || kind !== 'all' || inBinder;
+  const s = summary(shown);
+  const status = syncStatus(c);
 
-  if (!c.ready) return null;
-  const t = totals(c.cards);
+  const open = (card) => navigation.navigate('Card', { cardId: card.id });
+  const askRemove = (card) => confirmRemove(card, () => c.removeCard(card.id));
+  const columns = grid ? (width >= 700 ? 4 : 2) : 1;
+  const tile = Math.floor((width - space.lg * 2 - GAP * (columns - 1)) / columns);
 
-  let status;
-  if (c.storageError) status = c.storageError;
-  else if (!c.config) status = 'Not synced with your PC. Tap Sync to pair.';
-  else if (!c.account) status = 'Sign in to sync. Tap Sync.';
-  else if (c.syncing) status = 'Syncing…';
-  else if (c.error) status = c.error;
-  else status = `Synced ${ago(c.lastSyncAt)}${c.pendingCount ? ` · ${c.pendingCount} waiting to send` : ''}`;
-
-  const confirmRemove = (card) => Alert.alert('Remove card?', `${card.name} will be removed here and on your PC.`, [
-    { text: 'Cancel', style: 'cancel' },
-    { text: 'Remove', style: 'destructive', onPress: () => c.removeCard(card.id) },
-  ]);
+  // Scrolls away with the cards. Given to the list as an element (not a component),
+  // so typing in the search box keeps its focus.
+  const top = (
+    <View style={[styles.top, { paddingTop: insets.top + space.lg }]}>
+      <View style={styles.titleRow}>
+        <View style={styles.flexText}>
+          <Txt variant="title" accessibilityRole="header">Collection</Txt>
+          <Txt variant="small">{filtered ? `${shown.length} of ${c.cards.length} · ` : `${plural(s.count, 'card')} · `}{money(s.value)}</Txt>
+        </View>
+        <IconButton icon={grid ? List : LayoutGrid} label={grid ? 'Show as a list' : 'Show as a grid'} onPress={() => { tap(); setGrid(!grid); }} />
+        <IconButton icon={Plus} label="Add a card by hand" onPress={() => navigation.navigate('Confirm', MANUAL)} />
+      </View>
+      {status.problem && <Txt variant="small" style={{ color: colors.warning }}>{status.text}</Txt>}
+      {c.cards.length > 0 && (
+        <>
+          <View style={styles.searchBox}>
+            <Search size={18} color={colors.hint} />
+            <TextInput style={styles.search} value={query} onChangeText={setQuery} placeholder="Name, set, grade, cert…" placeholderTextColor={colors.hint}
+              accessibilityLabel="Search your cards" clearButtonMode="while-editing" autoCorrect={false} returnKeyType="search" />
+          </View>
+          <Chips scroll options={KINDS} value={kind} onChange={setKind} label="Show cards" />
+          {folders.length > 0 && <Chips scroll options={[[null, 'Every binder'], ...folders.map((b) => [b, b])]} value={inBinder} onChange={setBinder} label="Binder" />}
+          <View style={styles.sortRow} accessibilityRole="radiogroup" accessibilityLabel="Sort cards">
+            {SORTS.map(([id, text]) => (
+              <Pressable key={id} onPress={() => { tap(); setSort(id); }} hitSlop={12} accessibilityRole="radio" accessibilityLabel={`Sort by ${text}`} accessibilityState={{ selected: sort === id, checked: sort === id }}>
+                <Txt variant="small" style={sort === id && styles.sortOn}>{text}</Txt>
+              </Pressable>
+            ))}
+          </View>
+        </>
+      )}
+    </View>
+  );
 
   return (
-    <View style={styles.flex}>
-      <View style={styles.summary}>
-        <Text style={styles.total}>{money(t.value)}</Text>
-        <Text style={styles.muted}>{t.count} card{t.count === 1 ? '' : 's'}</Text>
-        <Text style={[styles.status, c.error && styles.error]} numberOfLines={2}>{status}</Text>
-        {c.cards.length > 0 && (
-          <>
-            <TextInput
-              style={styles.search}
-              value={query}
-              onChangeText={setQuery}
-              placeholder="Search name, set, grade…"
-              accessibilityLabel="Search your cards"
-              clearButtonMode="while-editing"
-              autoCorrect={false}
-              returnKeyType="search"
-            />
-            <View style={styles.sorts} accessibilityRole="radiogroup" accessibilityLabel="Sort cards">
-              {SORTS.map(([id, label]) => (
-                <TouchableOpacity key={id} style={[styles.sort, sort === id && styles.sortOn]} onPress={() => setSort(id)}
-                  accessibilityRole="radio" accessibilityLabel={`Sort by ${label}`} accessibilityState={{ selected: sort === id, checked: sort === id }}>
-                  <Text style={[styles.sortText, sort === id && styles.sortTextOn]}>{label}</Text>
-                </TouchableOpacity>
-              ))}
-              {filtered ? <Text style={[styles.muted, styles.shown]}>{shown.length} of {c.cards.length}</Text> : null}
-            </View>
-            <View style={styles.sorts} accessibilityRole="radiogroup" accessibilityLabel="Show cards">
-              {KINDS.map(([id, label]) => (
-                <TouchableOpacity key={id} style={[styles.sort, kind === id && styles.sortOn]} onPress={() => setKind(id)}
-                  accessibilityRole="radio" accessibilityLabel={`Show ${label}`} accessibilityState={{ selected: kind === id, checked: kind === id }}>
-                  <Text style={[styles.sortText, kind === id && styles.sortTextOn]}>{label}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </>
-        )}
+    <FlatList
+      key={columns}
+      style={styles.flex}
+      numColumns={columns}
+      columnWrapperStyle={grid ? styles.gridRow : undefined}
+      data={shown}
+      keyExtractor={(card) => card.id}
+      ListHeaderComponent={top}
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={styles.list}
+      refreshControl={<RefreshControl refreshing={c.syncing} onRefresh={c.sync} tintColor={colors.muted} />}
+      ListEmptyComponent={filtered
+        ? <Empty title="No cards match" text="Try fewer words, or show all cards."><Button title="Show All Cards" variant="secondary" onPress={() => { setQuery(''); setKind('all'); setBinder(null); }} /></Empty>
+        : <Empty title="No cards yet" text="Scan your first card, or sync to bring in your PC’s collection."><Button title="Scan a Card" onPress={() => navigation.navigate('Scan')} /></Empty>}
+      renderItem={({ item }) => (grid
+        ? <CardTile card={item} width={tile} onPress={() => open(item)} onLongPress={() => askRemove(item)} />
+        : <CardRow card={item} onPress={() => open(item)} onLongPress={() => askRemove(item)} />)}
+    />
+  );
+}
+
+const IconButton = ({ icon: Icon, label, onPress }) => (
+  <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.icon, pressed && { opacity: 0.65 }]}><Icon size={20} color={colors.text} /></Pressable>
+);
+
+function CardRow({ card, onPress, onLongPress }) {
+  const auto = gradeLabel(card);
+  return (
+    <Pressable onPress={onPress} onLongPress={onLongPress} delayLongPress={400} accessibilityRole="button" accessibilityLabel={cardLabel(card)}
+      accessibilityHint="Opens the card. Long press to remove it." style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surface }]}>
+      <Slab card={card} width={54} />
+      <View style={styles.flexText}>
+        <Txt variant="strong" numberOfLines={2}>{cardTitle(card)}</Txt>
+        <Txt variant="small">{auto}{card.quantity > 1 ? ` · ×${card.quantity}` : ''}</Txt>
       </View>
-      <FlatList
-        data={shown}
-        keyExtractor={(card) => card.id}
-        refreshControl={<RefreshControl refreshing={c.syncing} onRefresh={c.sync} />}
-        ListEmptyComponent={<Text style={[styles.muted, styles.empty]}>{filtered ? 'No cards match.' : 'No cards yet. Scan one, or sync to see your PC collection.'}</Text>}
-        renderItem={({ item }) => (
-          <TouchableOpacity
-            style={styles.row}
-            onPress={() => navigation.navigate('EditCard', { cardId: item.id })}
-            onLongPress={() => confirmRemove(item)}
-            delayLongPress={400}
-            accessibilityLabel={`${cardTitle(item)}, ${gradeLabel(item)}${typeof item.marketValue === 'number' ? `, ${money(item.marketValue)}` : ''}`}
-            accessibilityHint="Opens the card to edit it. Long press to remove it."
-            accessibilityActions={[{ name: 'remove', label: 'Remove card' }]}
-            onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'remove') confirmRemove(item); }}
-          >
-            {item.imageUrl && !item.imageUrl.startsWith('data:') ? (
-              <Image source={{ uri: item.imageUrl }} style={styles.thumb} resizeMode="contain" />
-            ) : (
-              <View style={[styles.thumb, styles.noThumb]} />
-            )}
-            <View style={styles.flex}>
-              <Text style={styles.name} numberOfLines={2}>{cardTitle(item)}</Text>
-              <Text style={styles.muted}>
-                {gradeLabel(item)}{item.quantity > 1 ? ` · ×${item.quantity}` : ''}
-              </Text>
-            </View>
-            <Text style={styles.value}>{typeof item.marketValue === 'number' ? money(item.marketValue) : '—'}</Text>
-          </TouchableOpacity>
-        )}
-      />
-      <View style={styles.footer}>
-        <TouchableOpacity style={[common.button, styles.scan]} onPress={() => navigation.navigate('Scan')}>
-          <Text style={common.buttonText}>Scan a Card</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[common.button, styles.byHand]}
-          onPress={() => navigation.navigate('Confirm', { result: { card: {}, source: 'manual', confidence: 1, needsReview: false, notes: [] }, photoUri: null, lines: [] })}
-          accessibilityHint="Type in a card's details without scanning"
-        >
-          <Text style={[common.buttonText, { color: colors.primary }]}>Add by Hand</Text>
-        </TouchableOpacity>
+      <View style={styles.right}>
+        <Txt variant="number">{typeof card.marketValue === 'number' ? money(lineValue(card), { short: true }) : '—'}</Txt>
+        <Change change={cardChange(card)} percentOnly style={styles.rowChange} />
       </View>
-    </View>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  headerLink: { color: colors.primary, fontSize: 17 },
-  summary: { padding: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
-  total: { fontSize: 28, fontWeight: '700', color: colors.text },
-  muted: { color: colors.muted },
-  status: { color: colors.muted, marginTop: 6, fontSize: 13 },
-  error: { color: colors.warning },
-  empty: { textAlign: 'center', padding: 32 },
-  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10, gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
-  thumb: { width: 40, height: 56, borderRadius: 4 },
-  noThumb: { backgroundColor: '#eee' },
-  name: { color: colors.text, fontWeight: '600' },
-  value: { color: colors.text, fontWeight: '600' },
-  footer: { padding: 16, paddingBottom: 28 },
-  scan: { marginTop: 0 },
-  byHand: { marginTop: 8, backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.primary },
-  search: { marginTop: 12, borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, fontSize: 16, color: colors.text },
-  sorts: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
-  sort: { paddingHorizontal: 12, minHeight: 36, justifyContent: 'center', borderRadius: 18, borderWidth: 1, borderColor: colors.border },
-  sortOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-  sortText: { color: colors.text },
-  sortTextOn: { color: '#fff', fontWeight: '600' },
-  shown: { marginLeft: 'auto', fontSize: 13 },
+  flex: { flex: 1, backgroundColor: colors.bg },
+  flexText: { flex: 1 },
+  list: { paddingBottom: space.xxl },
+  top: { gap: space.md, paddingHorizontal: space.lg, paddingBottom: space.lg },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  icon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.raised },
+  searchBox: { flexDirection: 'row', alignItems: 'center', gap: space.sm, backgroundColor: colors.raised, borderRadius: radius.md, paddingHorizontal: 14 },
+  search: { flex: 1, minHeight: 46, fontSize: 16, color: colors.text, outlineStyle: 'none' },
+  sortRow: { flexDirection: 'row', gap: space.xl, paddingTop: 2 },
+  sortOn: { color: colors.text, fontWeight: '700' },
+  gridRow: { alignItems: 'flex-end', gap: GAP, paddingHorizontal: space.lg, marginBottom: space.xl },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: space.lg, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  right: { alignItems: 'flex-end' },
+  rowChange: { fontSize: 13 },
 });

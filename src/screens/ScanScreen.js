@@ -6,6 +6,7 @@ import { recognizeCard } from '../recognition/recognizeCard';
 import { createScanGate, extractCert, guessGrader, slabResult, SLAB_BARCODES } from '../recognition/slabBarcode';
 import { CARD_CATALOGUE } from '../data/cards';
 import SlabSheet from './SlabSheet';
+import { Txt } from '../ui/parts';
 import { colors, common } from '../theme';
 
 const LABEL_BARCODES = ['code128', 'code39', 'qr', 'datamatrix'];
@@ -95,11 +96,11 @@ export default function ScanScreen({ navigation }) {
     }
   };
 
-  if (!permission) return <View />;
+  if (!permission) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   if (!permission.granted) {
     return (
       <View style={common.center}>
-        <Text>CardBase needs the camera to scan cards.</Text>
+        <Txt style={{ textAlign: 'center' }}>CardBase needs the camera to scan cards.</Txt>
         {/* After a permanent "no" the system won't ask again; only Settings can turn it on. */}
         <TouchableOpacity onPress={permission.canAskAgain ? requestPermission : () => Linking.openSettings()} style={common.button}>
           <Text style={common.buttonText}>{permission.canAskAgain ? 'Allow Camera' : 'Open Settings'}</Text>
@@ -169,26 +170,26 @@ const styles = StyleSheet.create({
     aspectRatio: 0.63,
     borderWidth: 2,
     borderColor: 'rgba(255,255,255,0.8)',
-    borderRadius: 12,
+    borderRadius: 18,
   },
   modes: {
     position: 'absolute',
     top: 12,
     flexDirection: 'row',
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    borderRadius: 8,
+    backgroundColor: 'rgba(10,13,22,0.72)',
+    borderRadius: 999,
     padding: 3,
   },
-  mode: { paddingVertical: 8, paddingHorizontal: 16, borderRadius: 6 },
-  modeOn: { backgroundColor: colors.primary },
+  mode: { paddingVertical: 8, paddingHorizontal: 18, minHeight: 38, justifyContent: 'center', borderRadius: 999 },
+  modeOn: { backgroundColor: '#fff' },
   modeText: { color: '#fff' },
-  modeTextOn: { fontWeight: '600' },
+  modeTextOn: { fontWeight: '700', color: colors.bg },
   barcodeFrame: { top: '30%', aspectRatio: 2.2 },
   frameFound: { borderColor: colors.success, borderWidth: 4 },
   hint: { color: '#fff', marginBottom: 8, textShadowColor: '#000', textShadowRadius: 4 },
   error: {
     color: '#fff',
-    backgroundColor: colors.danger,
+    backgroundColor: colors.dangerFill,
     padding: 8,
     borderRadius: 6,
     marginHorizontal: 24,

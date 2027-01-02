@@ -8,9 +8,16 @@ desktop app (`ShowtimePro/card-vision-companion-app`).
 
 ## Layout
 
-- `src/screens/`: My Cards, Scan, Check Card, Sync, Pair (QR) screens
+- `App.js`: five tabs (Home, Collection, Scan, Sets, Tools) with the other screens on top
+- `src/theme.js`: every colour, space and text size. `src/ui/`: the shared parts
+  (`Slab.js` draws a card in its holder; `parts.js` has buttons, chips, fields, rows).
+  Screens use these instead of their own styles. The app is dark only.
+- `src/screens/`: one file per screen
+- `src/lib/`: maths for Home, Players, Insights and the tools. `flip.js`, `trade.js`
+  and `worth.js` copy the desktop app's rules: change both together
 - `src/recognition/`: label parsing, name matching (fuse.js)
-- `src/services/`: on-device text recognition, PSA cert lookup
+- `src/services/`: on-device text recognition, PSA cert lookup, `tcgdex.js`
+  (free Pokémon sets, pictures and prices, no key)
 - `src/sync/`: saved collection (AsyncStorage), sync rules (`syncCore.js`),
   Supabase REST client (`supabase.js`), card model shared in shape with the
   desktop app's `CollectionCard`
@@ -20,6 +27,7 @@ desktop app (`ShowtimePro/card-vision-companion-app`).
 
 - `npx jest`: tests
 - `npx expo export --platform ios --output-dir <tmp>`: checks the JS bundle builds
+- `npm run web`: browser preview of the screens with made-up cards (`src/sync/preview.js`). It must never sync.
 - Text recognition is a native module, so the app needs a development build
   (EAS); it won't scan in Expo Go. An iPhone install needs an Apple Developer
   membership.
@@ -45,7 +53,7 @@ desktop app (`ShowtimePro/card-vision-companion-app`).
   publishable key (`sb_publishable_…` or an anon JWT), are accepted.
 - Network requests give up after 20 seconds.
 - Card photos are never stored or synced. A card may carry `imageUrl`, an https
-  link to its picture set by the PC; My Cards shows it. Editing which card it
+  link to its picture set by the PC; the app shows it. Editing which card it
   is clears the link, like its value.
 
 ## ECC skills that fit this project

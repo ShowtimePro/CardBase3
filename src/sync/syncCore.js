@@ -179,10 +179,12 @@ export function filterCards(cards, query, label = (c) => '') {
 }
 
 /** 'newest' (the default order), 'value' (highest first; unpriced last) or 'name' (A to Z). */
-/** 'all', 'graded' (any grader), 'raw', or 'signed' (an autograph, graded or not). */
+/** 'all', 'graded' (any grader), 'raw', 'signed' (an autograph, graded or not), 'unpriced' or 'no-cost'. */
 export function filterKind(cards, kind) {
   if (kind === 'graded') return cards.filter((c) => c.gradeCompany && c.gradeCompany !== 'Raw');
   if (kind === 'raw') return cards.filter((c) => !c.gradeCompany || c.gradeCompany === 'Raw');
+  if (kind === 'unpriced') return cards.filter((c) => typeof c.marketValue !== 'number');
+  if (kind === 'no-cost') return cards.filter((c) => typeof c.purchasePrice !== 'number');
   // Older cards with no autograph saved count by their words ("Auto" in the name), as on the PC.
   if (kind === 'signed') return cards.filter((c) => cardAutograph(c).autograph !== 'none');
   return cards;
