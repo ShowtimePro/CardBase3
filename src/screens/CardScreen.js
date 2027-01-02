@@ -11,7 +11,7 @@ import { openLink, soldUrl } from '../lib/links';
 import { worthGrading } from '../lib/worth';
 import { tcgdex } from '../services/tcgdex';
 import { Button, Change, Empty, Fact, Page, Panel, Row, Section, toneOf, Txt } from '../ui/parts';
-import { Award, Calculator, ExternalLink } from '../ui/icons';
+import { Award, Banknote, Bell, Calculator, ExternalLink } from '../ui/icons';
 import Slab from '../ui/Slab';
 import { colors, space } from '../theme';
 
@@ -20,7 +20,7 @@ export const variantName = (v) => v.replace(/([A-Z])/g, ' $1').replace('1st', '1
 
 /** One card: big picture, what it's worth, and everything known about it. */
 export default function CardScreen({ route, navigation }) {
-  const { cards } = useCollection();
+  const { cards, extras, canEdit } = useCollection();
   const header = useHeaderHeight();
   const card = cards.find((c) => c.id === route.params.cardId);
   const tcg = card?.category === 'pokemon' ? card.pokemonTcgId : null;
@@ -33,6 +33,7 @@ export default function CardScreen({ route, navigation }) {
   }, [tcg]);
   if (!card) return <Page style={{ paddingTop: header }}><Empty title="This card is gone" text="It’s no longer in your collection." /></Page>;
 
+  const alerts = extras.alerts.filter((a) => a.kind === 'card' && a.targetId === card.id);
   const q = card.quantity || 1;
   const priced = typeof card.marketValue === 'number';
   const cost = typeof card.purchasePrice === 'number' ? card.purchasePrice : null;
@@ -57,6 +58,13 @@ export default function CardScreen({ route, navigation }) {
         <Button title="Sold Prices" icon={ExternalLink} variant="secondary" style={styles.action} accessibilityLabel="See sold prices on eBay" onPress={() => openLink(soldUrl(card))} />
       </View>
 
+      {canEdit && (
+        <View style={styles.actions}>
+          <Button title="Sold It" icon={Banknote} variant="secondary" style={styles.action} accessibilityLabel="Record a sale of this card" onPress={() => navigation.navigate('Sell', { cardId: card.id })} />
+          <Button title="Price Alert" icon={Bell} variant="secondary" style={styles.action} onPress={() => navigation.navigate('AlertEdit', { cardId: card.id })} />
+        </View>
+      )}
+
       <Panel>
         <Fact label="Grade" value={gradeLabel(card)} />
         {q > 1 && <Fact label="Copies" value={priced ? `${q} · ${money(lineValue(card))} in all` : String(q)} />}
@@ -64,6 +72,7 @@ export default function CardScreen({ route, navigation }) {
         {cost !== null && priced && <Fact label="Gain" value={signedMoney((card.marketValue - cost) * q)} tone={toneOf(card.marketValue - cost)} />}
         {card.certNumber ? <Fact label="Cert number" value={card.certNumber} /> : null}
         {pop ? <Fact label="PSA population" value={`${pop.total.toLocaleString('en-US')}${typeof pop.higher === 'number' ? ` · ${pop.higher.toLocaleString('en-US')} higher` : ''}`} /> : null}
+        {alerts.map((a) => <Fact key={a.id} label={a.triggeredAt ? 'Alert went off' : 'Alert'} value={`${a.direction === 'above' ? 'Rises to' : 'Drops to'} ${money(a.price)}`} />)}
         {card.binder ? <Fact label="Binder" value={card.binder} /> : null}
         {priced && day(card.marketUpdatedAt) ? <Fact label="Priced" value={`${day(card.marketUpdatedAt)}${card.marketCount > 0 ? ` from ${plural(card.marketCount, 'sale')}` : ''}`} /> : null}
         {day(card.addedAt) ? <Fact label="Added" value={day(card.addedAt)} /> : null}

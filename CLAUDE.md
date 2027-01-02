@@ -54,9 +54,13 @@ desktop app (`ShowtimePro/card-vision-companion-app`).
 - Only an https project address with no path, query or user name, and a
   publishable key (`sb_publishable_…` or an anon JWT), are accepted.
 - Network requests give up after 20 seconds.
-- The watchlist, alerts, sales, value history and grading batches come from the PC
-  only, one row per section in `cardbase_extras` (`src/sync/extras.js`). The phone
-  shows them and never sends them. Its copy (`cardbase.extras.v1`) belongs to one
+- The watchlist, alerts, sales, value history and grading batches belong to the PC,
+  one row per section in `cardbase_extras` (`src/sync/extras.js`). The phone never
+  writes those rows. A change made on the phone (`act()`, `src/sync/actions.js`) is
+  queued, sent as its own `phone:…` row and shown as waiting until the PC applies it
+  and lists its id under `done`. The desktop's `src/lib/phoneActions.ts` applies them:
+  change both together. The queue is saved (`cardbase.phoneActions.v1`) and tied to
+  its account. Its copy (`cardbase.extras.v1`) belongs to one
   account and can always be fetched again. Cards still sync without that table.
 - Card photos are never stored or synced. A card may carry `imageUrl`, an https
   link to its picture set by the PC; the app shows it. Editing which card it

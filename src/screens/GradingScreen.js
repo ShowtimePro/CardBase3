@@ -1,11 +1,9 @@
 import React from 'react';
 import { useCollection } from '../sync/CollectionContext';
 import { daysOut } from '../lib/extras';
-import { day, plural } from '../lib/format';
+import { day, localDay, plural } from '../lib/format';
 import { Fact, Page, Panel, Section, Txt } from '../ui/parts';
 import { FromPcEmpty } from '../ui/FromPc';
-
-const localDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 /** Batches at the grader, then the ones that came back. */
 export default function GradingScreen({ navigation }) {

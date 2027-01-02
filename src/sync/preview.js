@@ -54,8 +54,8 @@ export const previewExtras = (empty) => ({
       { id: 'a3', kind: 'card', targetId: 'sample-0', label: 'Sample Rookie PSA 10', direction: 'above', price: 500, createdAt: '2026-11-03' },
     ],
     sales: [
-      { id: 's1', name: 'Sample Catcher', detail: '2020 · Example Chrome · PSA 9', quantity: 1, price: 95, fees: 17.6, cost: 40, date: '2026-12-20', platform: 'eBay' },
-      { id: 's2', name: 'Sample Turtle', detail: '1999 · Example Base · Raw', quantity: 2, price: 30, fees: 8, cost: 35, date: '2026-10-04', platform: 'TCGplayer' },
+      { id: 's1', cardId: 'gone-1', name: 'Sample Catcher', detail: '2020 · Example Chrome · PSA 9', quantity: 1, price: 95, fees: 17.6, cost: 40, date: '2026-12-20', platform: 'eBay' },
+      { id: 's2', cardId: 'gone-2', name: 'Sample Turtle', detail: '1999 · Example Base · Raw', quantity: 2, price: 30, fees: 8, cost: 35, date: '2026-10-04', platform: 'TCGplayer' },
       { id: 's3', name: 'Sample Coach', detail: '2017 · Example Select · Raw', quantity: 1, price: 12, fees: 0, date: '2025-08-15', platform: 'Card show' },
     ],
     grading: [

@@ -1,7 +1,8 @@
 // The watchlist, alerts, sales, value history and grading batches the PC sends for
-// the phone to show. Read only here: the PC owns them, so the saved copy is just
-// for showing them offline and can always be fetched again.
-export const SECTIONS = ['watchlist', 'alerts', 'sales', 'history', 'grading'];
+// the phone to show. The PC owns them, so the saved copy is just for showing them
+// offline and can always be fetched again. Changes made here wait in actions.js;
+// 'done' lists the ones the PC has applied.
+export const SECTIONS = ['watchlist', 'alerts', 'sales', 'history', 'grading', 'done'];
 export const emptyExtras = (owner = null) => ({ owner, cursor: null, missing: false, sections: {} });
 
 const isMap = (v) => v && typeof v === 'object' && !Array.isArray(v);

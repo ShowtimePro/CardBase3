@@ -7,15 +7,16 @@ export function showMessage(title, text) {
   else Alert.alert(title, text);
 }
 
-/** Asks before removing a card. */
-export function confirmRemove(card, onRemove) {
-  const text = `${card.name} will be removed here and on your PC.`;
+/** Asks before doing something that takes a thing away. */
+export function confirmAsk(title, text, action, onYes) {
   if (Platform.OS === 'web') {
-    if (globalThis.confirm(`Remove card?\n\n${text}`)) onRemove();
+    if (globalThis.confirm(`${title}\n\n${text}`)) onYes();
     return;
   }
-  Alert.alert('Remove card?', text, [
+  Alert.alert(title, text, [
     { text: 'Cancel', style: 'cancel' },
-    { text: 'Remove', style: 'destructive', onPress: onRemove },
+    { text: action, style: 'destructive', onPress: onYes },
   ]);
 }
+
+export const confirmRemove = (card, onRemove) => confirmAsk('Remove card?', `${card.name} will be removed here and on your PC.`, 'Remove', onRemove);

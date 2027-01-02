@@ -78,6 +78,7 @@ export default function SyncScreen({ navigation }) {
         <Fact label="Last synced" value={c.lastSyncAt ? new Date(c.lastSyncAt).toLocaleString() : 'Not yet'} />
         {c.pendingCount ? <Fact label="Waiting to send" value={`${c.pendingCount} change${c.pendingCount === 1 ? '' : 's'}`} /> : null}
       </Panel>
+      {c.waitingCount > 0 && <Txt variant="small">{c.waitingCount === 1 ? '1 watchlist, alert or sale change is' : `${c.waitingCount} watchlist, alert or sale changes are`} waiting for your PC. Open CardBase there (version 0.2.32 or newer) and it picks them up within a few minutes.</Txt>}
       {c.error && <Txt style={{ color: colors.warning }}>{c.error}</Txt>}
       <Txt variant="small">Cards you scan go to your PC. Values are worked out on the PC and show here after it updates prices.</Txt>
       <Button title="Sync Now" busy={c.syncing} accessibilityLabel={c.syncing ? 'Syncing' : 'Sync Now'} onPress={c.sync} />

@@ -4,11 +4,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { createSupabase } from './supabase';
 import * as core from './syncCore';
+import { actionRows, addAction, markSent, parseActions, settle, toSend, withActions } from './actions';
 import { applyExtras, emptyExtras, parseExtras, SECTIONS } from './extras';
 import { collectionKey, PREVIEW, previewCollection, previewExtras } from './preview';
 
 const DATA_KEY = collectionKey(PREVIEW);
 const EXTRAS_KEY = 'cardbase.extras.v1';
+const ACTIONS_KEY = 'cardbase.phoneActions.v1';
+const ACTIONS_UNREADABLE_KEY = 'cardbase.phoneActions.unreadable.v1';
 const CONFIG_KEY = 'cardbase.cloud.config.v1';
 const SESSION_KEY = 'cardbase.session.v1';
 // Copies kept instead of being written over: saved data that couldn't be
@@ -51,6 +54,17 @@ const secrets = PREVIEW
   ? { get: (k) => AsyncStorage.getItem(k), set: (k, v) => AsyncStorage.setItem(k, v), remove: (k) => AsyncStorage.removeItem(k) }
   : { get: (k) => SecureStore.getItemAsync(k), set: (k, v) => SecureStore.setItemAsync(k, v), remove: (k) => SecureStore.deleteItemAsync(k) };
 
+/** Changes to the watchlist, alerts and sales that the PC hasn't applied yet. Unreadable ones are set aside, not written over. */
+async function loadActions() {
+  const raw = await AsyncStorage.getItem(ACTIONS_KEY).catch(() => null);
+  try {
+    return parseActions(raw);
+  } catch {
+    await AsyncStorage.setItem(ACTIONS_UNREADABLE_KEY, raw).catch(() => undefined);
+    return [];
+  }
+}
+
 const session = {
   load: async () => {
     try {
@@ -83,6 +97,8 @@ export function CollectionProvider({ children }) {
   const [storageError, setStorageError] = useState(null);
   const [extras, setExtras] = useState(emptyExtras);
   const extrasRef = useRef(extras);
+  const [actions, setActions] = useState([]);
+  const actionsRef = useRef(actions);
   const localRef = useRef(null);
   const busy = useRef(false);
   // True when the saved collection couldn't be read: nothing is saved or synced.
@@ -101,6 +117,14 @@ export function CollectionProvider({ children }) {
     if (samples.current) return;
     // Only a copy of what the PC sent, so a failed save just means fetching it again.
     AsyncStorage.setItem(EXTRAS_KEY, JSON.stringify(next)).catch(() => undefined);
+  }, []);
+
+  const commitActions = useCallback((next) => {
+    if (next === actionsRef.current) return;
+    actionsRef.current = next;
+    setActions(next);
+    if (samples.current) return;
+    AsyncStorage.setItem(ACTIONS_KEY, JSON.stringify(next)).catch((e) => setError(`Couldn’t save your change on this phone: ${e.message}`));
   }, []);
 
   const commit = useCallback((next) => {
@@ -125,11 +149,14 @@ export function CollectionProvider({ children }) {
       saved = loaded.ok ? loaded.local : core.emptyLocal();
       more = parseExtras(await AsyncStorage.getItem(EXTRAS_KEY).catch(() => null), saved.owner);
     }
+    const queued = useSamples ? [] : await loadActions();
     samples.current = useSamples;
     setShowingSamples(useSamples);
     localRef.current = saved;
     extrasRef.current = more;
     setExtras(more);
+    actionsRef.current = queued;
+    setActions(queued);
     setLocal(saved);
   }, []);
 
@@ -163,14 +190,23 @@ export function CollectionProvider({ children }) {
       const rows = core.rowsToPush(snapshot);
       if (rows.length) await supabase.push(rows, s.user.id);
       if (generation.current !== started) return;
+      const sending = toSend(actionsRef.current, owner);
+      let notSent = null; // doesn't stop the cards from coming in
+      if (sending.length) {
+        await supabase.pushActions(actionRows(sending), s.user.id)
+          .then((r) => { if (!r.missing && generation.current === started) commitActions(markSent(actionsRef.current, sending)); }, (e) => { notSent = e; });
+      }
+      if (generation.current !== started) return;
+      // The PC's lists before the cards: once it says a sale is done, its new card count is already there to pull.
+      const have = extrasRef.current.owner === owner ? extrasRef.current : emptyExtras(owner);
+      const more = await supabase.pullExtras(core.pullSince(have));
       const pulled = await supabase.pull(core.pullSince(snapshot));
       if (generation.current !== started || localRef.current.owner !== owner) return;
+      const lists = applyExtras(have, more);
       commit(core.finishSync(localRef.current, rows, snapshot, pulled));
-      const have = extrasRef.current.owner === owner ? extrasRef.current : emptyExtras(owner);
-      if (have !== extrasRef.current) commitExtras(have);
-      const more = await supabase.pullExtras(core.pullSince(have));
-      if (generation.current !== started || localRef.current.owner !== owner) return;
-      commitExtras(applyExtras(have, more));
+      commitExtras(lists);
+      commitActions(settle(actionsRef.current, lists.sections.done));
+      if (notSent) throw notSent;
       setError(null);
     } catch (e) {
       if (generation.current !== started) return;
@@ -182,7 +218,7 @@ export function CollectionProvider({ children }) {
       // The account changed mid-sync: sync again for the new one.
       if (generation.current !== started) setTimeout(() => syncRef.current?.(), 0);
     }
-  }, [commit, commitExtras]);
+  }, [commit, commitExtras, commitActions]);
   syncRef.current = sync;
 
   // Sync when the app opens, comes back to the front, and every 2 minutes while open.
@@ -194,11 +230,23 @@ export function CollectionProvider({ children }) {
     return () => { sub.remove(); clearInterval(every); };
   }, [Boolean(local), account?.id, sync]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Changes waiting for the PC, for the account whose cards these are.
+  const waiting = useMemo(() => (showingSamples ? actions : actions.filter((a) => a.owner === local?.owner)), [actions, local?.owner, showingSamples]);
+  const shown = useMemo(() => withActions({ sections: extras.sections, cards: local ? core.sortedCards(local) : [] }, waiting), [extras, local, waiting]);
+
   const value = useMemo(() => ({
     ready: Boolean(local),
     showingSamples,
-    cards: local ? core.sortedCards(local) : [],
-    extras: { missing: extras.missing, ...Object.fromEntries(SECTIONS.map((k) => [k, extras.sections[k] || []])) },
+    cards: shown.cards,
+    extras: { missing: extras.missing, ...Object.fromEntries(SECTIONS.map((k) => [k, shown.sections[k] || []])) },
+    waitingCount: waiting.length,
+    // Watchlist, alerts and sales belong to an account, so changing them needs one.
+    canEdit: showingSamples || Boolean(account && local?.owner),
+    /** Makes a change the PC will apply (see actions.js). */
+    act(action) {
+      commitActions(addAction(actionsRef.current, action, samples.current ? 'samples' : localRef.current.owner));
+      setTimeout(sync, 0);
+    },
     pendingCount: local ? Object.keys(local.pending).length : 0,
     lastSyncAt: local?.lastSyncAt || null,
     config,
@@ -254,7 +302,7 @@ export function CollectionProvider({ children }) {
       await supabase.signOut();
       setAccount(null);
     },
-  }), [local, extras, config, account, syncing, error, storageError, sync, commit, commitExtras, open, showingSamples]);
+  }), [local, extras, shown, waiting, commitActions, config, account, syncing, error, storageError, sync, commit, commitExtras, open, showingSamples]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
