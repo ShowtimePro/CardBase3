@@ -1,10 +1,15 @@
-// The browser version (`npm run web`) is only for looking at the screens on a
-// computer. It starts with made-up cards and never syncs, so those cards can't
-// reach a real collection. Nothing here runs in the phone app.
+// The browser version (`npm run web`) shows made-up cards until it's connected to
+// the user's project, then their real collection. The made-up cards live in memory
+// only and are never saved or synced, so they can't reach a real collection.
+// None of this runs in the phone app.
 import { Platform } from 'react-native';
 
 export const PREVIEW = Platform.OS === 'web';
-export const PREVIEW_NO_SYNC = 'This is the browser preview, with made-up cards. It doesn’t sync. Use the phone app to pair with your PC.';
+/**
+ * Where the real collection is saved. Browsers use their own name: an earlier preview saved
+ * edited made-up cards under the phone's, and those must never be taken for real ones.
+ */
+export const collectionKey = (web) => (web ? 'cardbase.collection.browser.v1' : 'cardbase.collection.v1');
 
 const card = (n, c) => ({ id: `sample-${n}`, category: 'sports', gradeCompany: 'Raw', autograph: 'none', quantity: 1, addedAt: `2026-12-${30 - n}T12:00:00.000Z`, ...c });
 const priced = (marketValue, previousValue, marketCount, purchasePrice) => ({ marketValue, previousValue, marketCount, purchasePrice, marketUpdatedAt: '2026-12-31T12:00:00.000Z' });

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { useCollection } from '../sync/CollectionContext';
-import { parsePairingCode } from '../sync/syncCore';
+import { checkConfig, parsePairingCode } from '../sync/syncCore';
+import { PREVIEW } from '../sync/preview';
 import { Button, Fact, Field, LinkText, Page, Panel, Section, Txt } from '../ui/parts';
 import { colors } from '../theme';
 import { showMessage } from '../dialogs';
@@ -11,12 +12,32 @@ export default function SyncScreen({ navigation }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [manual, setManual] = useState('');
+  const [url, setUrl] = useState('');
+  const [key, setKey] = useState('');
   const [busy, setBusy] = useState(false);
 
   const run = async (fn) => {
     setBusy(true);
     try { await fn(); } catch (e) { showMessage('Sync', e.message); } finally { setBusy(false); }
   };
+
+  if (!c.config && PREVIEW) {
+    return (
+      <Page>
+        <Txt variant="title">See your real cards</Txt>
+        <Txt>Connect to your Supabase project, the same one CardBase on your PC uses. The made-up cards go away and your own show here.</Txt>
+        <Field label="Project URL" value={url} onChangeText={setUrl} placeholder="https://abcdefgh.supabase.co" autoCapitalize="none" autoCorrect={false} />
+        <Field label="Publishable key" value={key} onChangeText={setKey} placeholder="sb_publishable_…" autoCapitalize="none" autoCorrect={false} />
+        <Button title="Connect" disabled={!url.trim() || !key.trim()} onPress={() => run(async () => {
+          const cfg = checkConfig({ url: url.trim(), key: key.trim() });
+          if (!cfg) throw new Error('Check both boxes. The address looks like https://abcdefgh.supabase.co, and the key starts with sb_publishable_ (not the secret key).');
+          await c.pair(cfg);
+          setKey('');
+        })} />
+        <Txt variant="small">Find both in Supabase: the address under Project Settings → Data API, the key under API Keys. This browser remembers them and your sign-in until you sign out, so use it only on your own computer.</Txt>
+      </Page>
+    );
+  }
 
   if (!c.config) {
     return (
@@ -44,7 +65,7 @@ export default function SyncScreen({ navigation }) {
         <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" textContentType="username" />
         <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry textContentType="password" />
         <Button title="Sign In" busy={busy} accessibilityLabel={busy ? 'Signing in' : 'Sign In'} disabled={!email || !password} onPress={() => run(async () => { await c.signIn(email, password); setPassword(''); navigation.goBack(); })} />
-        <View style={centre}><LinkText onPress={() => run(c.unpair)}>Pair with a different PC</LinkText></View>
+        <View style={centre}><LinkText onPress={() => run(c.unpair)}>{PREVIEW ? 'Disconnect this browser' : 'Pair with a different PC'}</LinkText></View>
       </Page>
     );
   }

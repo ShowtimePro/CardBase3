@@ -5,9 +5,9 @@ import * as SecureStore from 'expo-secure-store';
 import { createSupabase } from './supabase';
 import * as core from './syncCore';
 import { applyExtras, emptyExtras, parseExtras, SECTIONS } from './extras';
-import { PREVIEW, PREVIEW_NO_SYNC, previewCollection, previewExtras } from './preview';
+import { collectionKey, PREVIEW, previewCollection, previewExtras } from './preview';
 
-const DATA_KEY = 'cardbase.collection.v1';
+const DATA_KEY = collectionKey(PREVIEW);
 const EXTRAS_KEY = 'cardbase.extras.v1';
 const CONFIG_KEY = 'cardbase.cloud.config.v1';
 const SESSION_KEY = 'cardbase.session.v1';
@@ -27,8 +27,8 @@ const readJson = async (key) => {
   }
 };
 
-// No config means no sync: the browser preview never has one.
-const readConfig = async () => PREVIEW ? null : core.checkConfig(await readJson(CONFIG_KEY));
+// No config means no sync.
+const readConfig = async () => core.checkConfig(await readJson(CONFIG_KEY));
 
 /** Loads the saved collection. `ok: false` means it is there but couldn't be read. */
 async function loadCollection() {
@@ -38,7 +38,6 @@ async function loadCollection() {
   } catch {
     return { ok: false };
   }
-  if (PREVIEW && raw === null) return { ok: true, local: previewCollection(core.emptyLocal()) };
   try {
     return { ok: true, local: core.parseSaved(raw) };
   } catch {
@@ -47,17 +46,22 @@ async function loadCollection() {
   }
 }
 
+// Browsers have no secure store, so there the sign-in is kept in the browser's own storage for this page.
+const secrets = PREVIEW
+  ? { get: (k) => AsyncStorage.getItem(k), set: (k, v) => AsyncStorage.setItem(k, v), remove: (k) => AsyncStorage.removeItem(k) }
+  : { get: (k) => SecureStore.getItemAsync(k), set: (k, v) => SecureStore.setItemAsync(k, v), remove: (k) => SecureStore.deleteItemAsync(k) };
+
 const session = {
   load: async () => {
     try {
-      const raw = await SecureStore.getItemAsync(SESSION_KEY);
+      const raw = await secrets.get(SESSION_KEY);
       return raw ? JSON.parse(raw) : null;
     } catch {
       return null;
     }
   },
-  save: (s) => SecureStore.setItemAsync(SESSION_KEY, JSON.stringify(s)),
-  clear: () => SecureStore.deleteItemAsync(SESSION_KEY),
+  save: (s) => secrets.set(SESSION_KEY, JSON.stringify(s)),
+  clear: () => secrets.remove(SESSION_KEY),
 };
 
 const supabase = createSupabase({
@@ -83,6 +87,9 @@ export function CollectionProvider({ children }) {
   const busy = useRef(false);
   // True when the saved collection couldn't be read: nothing is saved or synced.
   const unreadable = useRef(false);
+  // True in a browser that isn't connected: the cards are made up, so nothing is saved or synced.
+  const samples = useRef(false);
+  const [showingSamples, setShowingSamples] = useState(false);
   // Goes up whenever the project or account changes; a sync that started
   // before that throws its result away.
   const generation = useRef(0);
@@ -91,6 +98,7 @@ export function CollectionProvider({ children }) {
   const commitExtras = useCallback((next) => {
     extrasRef.current = next;
     setExtras(next);
+    if (samples.current) return;
     // Only a copy of what the PC sent, so a failed save just means fetching it again.
     AsyncStorage.setItem(EXTRAS_KEY, JSON.stringify(next)).catch(() => undefined);
   }, []);
@@ -98,31 +106,45 @@ export function CollectionProvider({ children }) {
   const commit = useCallback((next) => {
     localRef.current = next;
     setLocal(next);
-    if (unreadable.current) return;
+    if (unreadable.current || samples.current) return;
     AsyncStorage.setItem(DATA_KEY, JSON.stringify(next))
       .catch((e) => setError(`Couldn’t save your cards on this phone: ${e.message}`));
   }, []);
 
+  /** Opens the real saved collection, or the made-up one in a browser that isn't connected. */
+  const open = useCallback(async (useSamples) => {
+    let saved;
+    let more;
+    if (useSamples) {
+      saved = previewCollection(core.emptyLocal());
+      more = previewExtras(emptyExtras());
+    } else {
+      const loaded = await loadCollection();
+      unreadable.current = !loaded.ok;
+      setStorageError(loaded.ok ? null : UNREADABLE_MESSAGE);
+      saved = loaded.ok ? loaded.local : core.emptyLocal();
+      more = parseExtras(await AsyncStorage.getItem(EXTRAS_KEY).catch(() => null), saved.owner);
+    }
+    samples.current = useSamples;
+    setShowingSamples(useSamples);
+    localRef.current = saved;
+    extrasRef.current = more;
+    setExtras(more);
+    setLocal(saved);
+  }, []);
+
   useEffect(() => {
     (async () => {
-      const loaded = await loadCollection();
-      if (!loaded.ok) {
-        unreadable.current = true;
-        setStorageError(UNREADABLE_MESSAGE);
-      }
-      const saved = loaded.ok ? loaded.local : core.emptyLocal();
-      localRef.current = saved;
-      extrasRef.current = PREVIEW ? previewExtras(emptyExtras()) : parseExtras(await AsyncStorage.getItem(EXTRAS_KEY).catch(() => null), saved.owner);
-      setExtras(extrasRef.current);
-      setLocal(saved);
-      setConfig(await readConfig());
+      const cfg = await readConfig();
+      await open(PREVIEW && !cfg);
+      setConfig(cfg);
       const s = await session.load();
       setAccount(s ? s.user : null);
     })();
-  }, []);
+  }, [open]);
 
   const sync = useCallback(async () => {
-    if (busy.current || !localRef.current || unreadable.current) return;
+    if (busy.current || !localRef.current || unreadable.current || samples.current) return;
     const cfg = await readConfig();
     const s = await session.load();
     const owner = core.ownerOf(cfg, s?.user);
@@ -174,6 +196,7 @@ export function CollectionProvider({ children }) {
 
   const value = useMemo(() => ({
     ready: Boolean(local),
+    showingSamples,
     cards: local ? core.sortedCards(local) : [],
     extras: { missing: extras.missing, ...Object.fromEntries(SECTIONS.map((k) => [k, extras.sections[k] || []])) },
     pendingCount: local ? Object.keys(local.pending).length : 0,
@@ -197,7 +220,6 @@ export function CollectionProvider({ children }) {
       setTimeout(sync, 0);
     },
     async pair(raw) {
-      if (PREVIEW) throw new Error(PREVIEW_NO_SYNC);
       const next = core.checkConfig(raw);
       if (!next) throw new Error('That isn’t a CardBase pairing code.');
       const prev = await readConfig();
@@ -207,6 +229,7 @@ export function CollectionProvider({ children }) {
         setAccount(null);
       }
       await AsyncStorage.setItem(CONFIG_KEY, JSON.stringify(next));
+      if (samples.current) await open(false);
       setConfig(next);
     },
     async unpair() {
@@ -215,9 +238,9 @@ export function CollectionProvider({ children }) {
       await AsyncStorage.removeItem(CONFIG_KEY);
       setConfig(null);
       setAccount(null);
+      if (PREVIEW) await open(true);
     },
     async signIn(email, password) {
-      if (PREVIEW) throw new Error(PREVIEW_NO_SYNC);
       const user = await supabase.signIn(email, password);
       generation.current++;
       // Signing in pulls the whole cloud copy again. If it is a different
@@ -231,7 +254,7 @@ export function CollectionProvider({ children }) {
       await supabase.signOut();
       setAccount(null);
     },
-  }), [local, extras, config, account, syncing, error, storageError, sync, commit, commitExtras]);
+  }), [local, extras, config, account, syncing, error, storageError, sync, commit, commitExtras, open, showingSamples]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

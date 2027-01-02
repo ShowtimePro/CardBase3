@@ -27,7 +27,9 @@ desktop app (`ShowtimePro/card-vision-companion-app`).
 
 - `npx jest`: tests
 - `npx expo export --platform ios --output-dir <tmp>`: checks the JS bundle builds
-- `npm run web`: browser preview of the screens with made-up cards (`src/sync/preview.js`). It must never sync.
+- `npm run web`: the app in a browser. It shows made-up cards (`src/sync/preview.js`)
+  until it's connected to a project under Sync, then the real collection. The made-up
+  cards must never be saved or synced; the real ones use their own storage key there.
 - Text recognition is a native module, so the app needs a development build
   (EAS); it won't scan in Expo Go. An iPhone install needs an Apple Developer
   membership.
