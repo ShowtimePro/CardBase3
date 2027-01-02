@@ -4,9 +4,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { createSupabase } from './supabase';
 import * as core from './syncCore';
-import { PREVIEW, PREVIEW_NO_SYNC, previewCollection } from './preview';
+import { applyExtras, emptyExtras, parseExtras, SECTIONS } from './extras';
+import { PREVIEW, PREVIEW_NO_SYNC, previewCollection, previewExtras } from './preview';
 
 const DATA_KEY = 'cardbase.collection.v1';
+const EXTRAS_KEY = 'cardbase.extras.v1';
 const CONFIG_KEY = 'cardbase.cloud.config.v1';
 const SESSION_KEY = 'cardbase.session.v1';
 // Copies kept instead of being written over: saved data that couldn't be
@@ -75,6 +77,8 @@ export function CollectionProvider({ children }) {
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState(null);
   const [storageError, setStorageError] = useState(null);
+  const [extras, setExtras] = useState(emptyExtras);
+  const extrasRef = useRef(extras);
   const localRef = useRef(null);
   const busy = useRef(false);
   // True when the saved collection couldn't be read: nothing is saved or synced.
@@ -83,6 +87,13 @@ export function CollectionProvider({ children }) {
   // before that throws its result away.
   const generation = useRef(0);
   const syncRef = useRef(null);
+
+  const commitExtras = useCallback((next) => {
+    extrasRef.current = next;
+    setExtras(next);
+    // Only a copy of what the PC sent, so a failed save just means fetching it again.
+    AsyncStorage.setItem(EXTRAS_KEY, JSON.stringify(next)).catch(() => undefined);
+  }, []);
 
   const commit = useCallback((next) => {
     localRef.current = next;
@@ -101,6 +112,8 @@ export function CollectionProvider({ children }) {
       }
       const saved = loaded.ok ? loaded.local : core.emptyLocal();
       localRef.current = saved;
+      extrasRef.current = PREVIEW ? previewExtras(emptyExtras()) : parseExtras(await AsyncStorage.getItem(EXTRAS_KEY).catch(() => null), saved.owner);
+      setExtras(extrasRef.current);
       setLocal(saved);
       setConfig(await readConfig());
       const s = await session.load();
@@ -131,6 +144,11 @@ export function CollectionProvider({ children }) {
       const pulled = await supabase.pull(core.pullSince(snapshot));
       if (generation.current !== started || localRef.current.owner !== owner) return;
       commit(core.finishSync(localRef.current, rows, snapshot, pulled));
+      const have = extrasRef.current.owner === owner ? extrasRef.current : emptyExtras(owner);
+      if (have !== extrasRef.current) commitExtras(have);
+      const more = await supabase.pullExtras(core.pullSince(have));
+      if (generation.current !== started || localRef.current.owner !== owner) return;
+      commitExtras(applyExtras(have, more));
       setError(null);
     } catch (e) {
       if (generation.current !== started) return;
@@ -142,7 +160,7 @@ export function CollectionProvider({ children }) {
       // The account changed mid-sync: sync again for the new one.
       if (generation.current !== started) setTimeout(() => syncRef.current?.(), 0);
     }
-  }, [commit]);
+  }, [commit, commitExtras]);
   syncRef.current = sync;
 
   // Sync when the app opens, comes back to the front, and every 2 minutes while open.
@@ -157,6 +175,7 @@ export function CollectionProvider({ children }) {
   const value = useMemo(() => ({
     ready: Boolean(local),
     cards: local ? core.sortedCards(local) : [],
+    extras: { missing: extras.missing, ...Object.fromEntries(SECTIONS.map((k) => [k, extras.sections[k] || []])) },
     pendingCount: local ? Object.keys(local.pending).length : 0,
     lastSyncAt: local?.lastSyncAt || null,
     config,
@@ -204,6 +223,7 @@ export function CollectionProvider({ children }) {
       // Signing in pulls the whole cloud copy again. If it is a different
       // account, the next sync starts over for it (see forOwner).
       commit({ ...localRef.current, cursor: null });
+      commitExtras({ ...extrasRef.current, cursor: null });
       setAccount(user);
     },
     async signOut() {
@@ -211,7 +231,7 @@ export function CollectionProvider({ children }) {
       await supabase.signOut();
       setAccount(null);
     },
-  }), [local, config, account, syncing, error, storageError, sync, commit]);
+  }), [local, extras, config, account, syncing, error, storageError, sync, commit, commitExtras]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -1,5 +1,10 @@
 // The same icon family as the desktop app, imported one by one to keep the app small.
 export { default as ArrowLeftRight } from 'lucide-react-native/icons/arrow-left-right';
+export { default as Banknote } from 'lucide-react-native/icons/banknote';
+export { default as Bell } from 'lucide-react-native/icons/bell';
+export { default as BellRing } from 'lucide-react-native/icons/bell-ring';
+export { default as Eye } from 'lucide-react-native/icons/eye';
+export { default as Package } from 'lucide-react-native/icons/package';
 export { default as Award } from 'lucide-react-native/icons/award';
 export { default as Calculator } from 'lucide-react-native/icons/calculator';
 export { default as ChevronRight } from 'lucide-react-native/icons/chevron-right';

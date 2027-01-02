@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCollection } from '../sync/CollectionContext';
@@ -7,17 +7,15 @@ import { cardTitle, gradeLabel } from '../sync/cardModel';
 import { verifyUrl } from '../recognition/slabBarcode';
 import { cardChange, lineValue } from '../lib/portfolio';
 import { day, money, plural, signedMoney } from '../lib/format';
-import { soldUrl } from '../lib/links';
+import { openLink, soldUrl } from '../lib/links';
 import { worthGrading } from '../lib/worth';
 import { tcgdex } from '../services/tcgdex';
-import { showMessage } from '../dialogs';
 import { Button, Change, Empty, Fact, Page, Panel, Row, Section, toneOf, Txt } from '../ui/parts';
 import { Award, Calculator, ExternalLink } from '../ui/icons';
 import Slab from '../ui/Slab';
 import { colors, space } from '../theme';
 
 const VERDICT = { yes: ['Worth grading', colors.gain], maybe: ['Close call', colors.warning], no: ['Not worth grading', colors.loss], unknown: ['Not known yet', colors.muted] };
-const openLink = (url) => Linking.openURL(url).catch(() => showMessage('CardBase', 'Couldn’t open that page.'));
 export const variantName = (v) => v.replace(/([A-Z])/g, ' $1').replace('1st', '1st ').replace(/\s+/g, ' ').trim().replace(/^./, (x) => x.toUpperCase());
 
 /** One card: big picture, what it's worth, and everything known about it. */

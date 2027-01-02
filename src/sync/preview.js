@@ -28,3 +28,34 @@ const SAMPLES = [
 
 /** A saved collection holding the made-up cards, with nothing waiting to send. */
 export const previewCollection = (empty) => ({ ...empty, cards: Object.fromEntries(SAMPLES.map((c) => [c.id, c])) });
+
+const daily = Array.from({ length: 200 }, (_, i) => ({
+  date: new Date(Date.now() - (199 - i) * 86_400_000).toISOString().slice(0, 10),
+  value: Math.round((1500 + i * 3.7 + Math.sin(i / 9) * 90 + Math.sin(i / 2.7) * 25) * 100) / 100, cost: 1535,
+}));
+/** Made-up watchlist, alerts, sales and grading, as the PC would send them. */
+export const previewExtras = (empty) => ({
+  ...empty,
+  sections: {
+    history: daily,
+    watchlist: [
+      { id: 'w1', query: '2021 Example Chrome Sample Guard #7', category: 'sports', gradeCompany: 'PSA', gradeValue: '10', value: 142, previousValue: 160, trend: [188, 180, 184, 171, 165, 160, 142] },
+      { id: 'w2', query: 'Sample Fox 1999 Example Base #12', category: 'pokemon', gradeCompany: 'Raw', value: 64, previousValue: 61, trend: [50, 52, 55, 54, 58, 61, 64] },
+      { id: 'w3', query: '2018 Example Update Sample Outfielder', category: 'sports', gradeCompany: 'BGS', gradeValue: '9.5' },
+    ],
+    alerts: [
+      { id: 'a1', kind: 'watch', targetId: 'w1', label: 'Sample Guard PSA 10', direction: 'below', price: 150, createdAt: '2026-11-01', triggeredAt: '2026-12-29T12:00:00Z', triggeredValue: 142 },
+      { id: 'a2', kind: 'watch', targetId: 'w2', label: 'Sample Fox Raw', direction: 'below', price: 60, createdAt: '2026-11-02' },
+      { id: 'a3', kind: 'card', targetId: 'sample-0', label: 'Sample Rookie PSA 10', direction: 'above', price: 500, createdAt: '2026-11-03' },
+    ],
+    sales: [
+      { id: 's1', name: 'Sample Catcher', detail: '2020 · Example Chrome · PSA 9', quantity: 1, price: 95, fees: 17.6, cost: 40, date: '2026-12-20', platform: 'eBay' },
+      { id: 's2', name: 'Sample Turtle', detail: '1999 · Example Base · Raw', quantity: 2, price: 30, fees: 8, cost: 35, date: '2026-10-04', platform: 'TCGplayer' },
+      { id: 's3', name: 'Sample Coach', detail: '2017 · Example Select · Raw', quantity: 1, price: 12, fees: 0, date: '2025-08-15', platform: 'Card show' },
+    ],
+    grading: [
+      { id: 'g1', company: 'PSA', service: 'Value', status: 'sent', sentAt: '2026-11-20', items: [{ label: '2020 Example Update Sample Rookie #250' }, { label: '2023 Example Ocean Sample Sea Serpent #203' }] },
+      { id: 'g2', company: 'SGC', status: 'returned', sentAt: '2026-07-01', returnedAt: '2026-08-02', items: [{ label: '2019 Example Chrome Sample Pitcher', result: '9.5' }] },
+    ],
+  },
+});

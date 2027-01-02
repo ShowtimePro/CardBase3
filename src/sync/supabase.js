@@ -5,6 +5,7 @@ import { fetchText } from '../services/fetchText';
 import { checkConfig } from './syncCore';
 
 const TABLE = 'cardbase_cards';
+const EXTRAS_TABLE = 'cardbase_extras';
 const PAGE = 1000;
 
 export function createSupabase({ getConfig, loadSession, saveSession, clearSession, fetchImpl = (...a) => globalThis.fetch(...a), now = () => Date.now(), timeoutMs }) {
@@ -91,6 +92,16 @@ export function createSupabase({ getConfig, loadSession, saveSession, clearSessi
         filter = `&or=(updated_at.gt.${q(last.updated_at)},and(updated_at.eq.${q(last.updated_at)},id.gt.${q(last.id)}))`;
       }
       return rows;
+    },
+    /** What the PC sends besides cards. `missing`: that table isn't in the project yet. */
+    async pullExtras(since) {
+      try {
+        const rows = await authed(`/rest/v1/${EXTRAS_TABLE}?select=id,data,updated_at${since ? `&updated_at=gt.${encodeURIComponent(since)}` : ''}&order=updated_at.asc`);
+        return { missing: false, rows: rows || [] };
+      } catch (e) {
+        if (e.status === 404) return { missing: true };
+        throw e;
+      }
     },
     /** Sends rows for `userId`; stops if a different account signed in meanwhile. */
     async push(rows, userId = undefined) {

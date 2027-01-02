@@ -1,13 +1,18 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useCollection } from '../sync/CollectionContext';
 import { byCategory, mostValuable, movers, summary } from '../lib/portfolio';
 import { money, pct, plural, signedMoney } from '../lib/format';
+import { historyRange, watchRows } from '../lib/extras';
 import { syncStatus } from '../lib/syncStatus';
 import { MANUAL } from '../lib/manual';
-import { Button, Change, Empty, LinkText, Page, Panel, Row, Section, Shelf, toneOf, Txt } from '../ui/parts';
-import { RefreshCw, TriangleAlert } from '../ui/icons';
+import { Button, Change, Chips, Empty, LinkText, Page, Panel, Row, Section, Shelf, toneOf, Txt } from '../ui/parts';
+import { Eye, RefreshCw, TriangleAlert } from '../ui/icons';
+import { LineChart } from '../ui/LineChart';
+import { useWidth } from '../ui/useWidth';
 import { categoryColors, colors, radius, space } from '../theme';
+
+const RANGES = [['30', '1M'], ['90', '3M'], ['365', '1Y'], ['all', 'All']];
 
 /** What the collection is worth, what moved, and what needs doing. */
 export default function HomeScreen({ navigation }) {
@@ -16,6 +21,10 @@ export default function HomeScreen({ navigation }) {
   const moved = useMemo(() => movers(c.cards), [c.cards]);
   const top = useMemo(() => mostValuable(c.cards), [c.cards]);
   const mix = useMemo(() => byCategory(c.cards), [c.cards]);
+  const [range, setRange] = useState('90');
+  const points = useMemo(() => historyRange(c.extras.history, range === 'all' ? null : Number(range)), [c.extras.history, range]);
+  const buys = useMemo(() => watchRows(c.extras.watchlist, c.extras.alerts).filter((r) => r.status === 'hit').length, [c.extras]);
+  const width = useWidth();
   if (!c.ready) return <View style={styles.bg} />;
   const open = (card) => navigation.navigate('Card', { cardId: card.id });
   const status = syncStatus(c);
@@ -46,12 +55,20 @@ export default function HomeScreen({ navigation }) {
             {s.change ? <View style={styles.changeRow}><Change change={s.change} /><Txt variant="small">since the last price update</Txt></View> : <Txt variant="small">Your PC works out the values when it updates prices.</Txt>}
           </View>
 
+          {c.extras.history.length > 1 && (
+            <View style={styles.chart}>
+              {points.length > 1 ? <LineChart points={points} width={width - space.lg * 2} /> : <Txt variant="small">Not enough days in this range yet.</Txt>}
+              <Chips options={RANGES} value={range} onChange={setRange} label="Time range" />
+            </View>
+          )}
+
           <View style={styles.stats}>
             <Stat label="Cards" value={s.count.toLocaleString('en-US')} />
             <Stat label="Paid" value={s.cost ? money(s.cost, { short: true }) : '—'} />
             <Stat label="Gain" value={s.cost ? signedMoney(s.gain, { short: true }) : '—'} note={s.gainPct === null ? null : pct(s.gainPct)} tone={s.cost ? toneOf(s.gain) : undefined} />
           </View>
 
+          {buys > 0 && <Panel><Row icon={Eye} tint={colors.gain} title={`${plural(buys, 'watched card')} at your price`} note="See your watchlist" onPress={() => navigation.navigate('Watchlist')} /></Panel>}
           {moved.length > 0 && <Section title="Biggest movers"><Shelf cards={moved.map((m) => m.card)} onOpen={open} /></Section>}
           {top.length > 0 && (
             <Section title="Most valuable" action={<LinkText onPress={() => navigation.navigate('Collection', { sort: 'value', kind: 'all' })}>See all</LinkText>}>
@@ -105,6 +122,7 @@ const styles = StyleSheet.create({
   dot: { width: 7, height: 7, borderRadius: 4 },
   hero: { gap: 2, marginTop: space.sm },
   changeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: space.sm },
+  chart: { gap: space.md },
   stats: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border, paddingVertical: space.md },
   stat: { flex: 1, gap: 2 },
   statValue: { fontSize: 19 },
