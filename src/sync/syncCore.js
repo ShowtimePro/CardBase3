@@ -1,3 +1,5 @@
+import { cardAutograph } from './cardModel';
+
 // The phone's side of sync. The phone keeps every card locally and marks
 // the ones it changed as pending until they reach the cloud. Order: send
 // pending changes, then pull everything newer than the cursor.
@@ -183,7 +185,8 @@ export function filterKind(cards, kind) {
   if (kind === 'raw') return cards.filter((c) => !c.gradeCompany || c.gradeCompany === 'Raw');
   if (kind === 'unpriced') return cards.filter((c) => typeof c.marketValue !== 'number');
   if (kind === 'no-cost') return cards.filter((c) => typeof c.purchasePrice !== 'number');
-  if (kind === 'signed') return cards.filter((c) => c.autograph === 'auto' || c.autograph === 'graded');
+  // Older cards with no autograph saved count by their words ("Auto" in the name), as on the PC.
+  if (kind === 'signed') return cards.filter((c) => cardAutograph(c).autograph !== 'none');
   return cards;
 }
 

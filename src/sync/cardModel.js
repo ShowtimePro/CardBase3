@@ -77,6 +77,14 @@ function costOf(text) {
   return /^\d*\.?\d+$|^\d+\.$/.test(t) ? Math.round(Number(t) * 100) / 100 : undefined;
 }
 
+// The count as typed, kept to 1 to 999. A count the form didn't change stays as it is,
+// so a card with more copies (set on the PC) isn't cut down by an unrelated edit.
+function editedQuantity(card, form) {
+  const typed = Math.round(Number(form.quantity) || 1);
+  if (typed === Number(card.quantity)) return card.quantity;
+  return Math.max(1, Math.min(999, typed));
+}
+
 /**
  * The changes from the Edit form, as a patch for the card. Like the desktop app,
  * when the edit changes which card or grade it is, its old value and price history
@@ -98,7 +106,7 @@ export function editPatch(card, form) {
     gradeCompany: grade.gradeCompany,
     gradeValue: grade.gradeValue,
     certNumber: clean(form.certNumber),
-    quantity: Math.max(1, Math.min(999, Math.round(Number(form.quantity) || 1))),
+    quantity: editedQuantity(card, form),
     notes: clean(form.notes),
     ...('purchasePrice' in form ? { purchasePrice: costOf(form.purchasePrice) } : {}),
     ...autographOf(form),

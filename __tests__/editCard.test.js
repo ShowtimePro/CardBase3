@@ -74,3 +74,14 @@ describe('picture links', () => {
     expect(editPatch(linked, formOf(linked, { notes: 'x' }))).toEqual({ notes: 'x' });
   });
 });
+
+describe('copies set on the PC', () => {
+  const many = { id: 'm1', name: 'Made-up Common', gradeCompany: 'Raw', quantity: 1500 };
+  it('keeps a count over 999 when something else is edited', () => {
+    expect(editPatch(many, { name: 'Made-up Common (base)', year: '', set: '', cardNumber: '', gradeValue: '', certNumber: '', quantity: '1500', notes: '' }))
+      .not.toHaveProperty('quantity');
+  });
+  it('still limits a count typed on the phone', () => {
+    expect(editPatch(many, { name: 'Made-up Common', year: '', set: '', cardNumber: '', gradeValue: '', certNumber: '', quantity: '5000', notes: '' }).quantity).toBe(999);
+  });
+});
